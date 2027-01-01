@@ -1,0 +1,56 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg','2.svg'],page:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[{id:'a',original:'source a',translation:'번역',bbox:[90,100,250,220],iw:1000,ih:1400}],1:[{id:'b',original:'source b',translation:'번역',bbox:[90,100,250,220],iw:1000,ih:1400}]}};
+ show();await el('pic').decode();size();await BoxTranslations.reload();await wait(40);
+ el('aiToolsButton').click();assert(el('aiToolsDialog').querySelectorAll('button').length===2,'two task entries only');el('ocrToolsBranch').click();
+ assert(el('ocrSetupDialog').open&&!el('aiToolsDialog').open&&el('ocrReplace').checked,'extraction setup default replace');
+ assert(el('ocrSelected').disabled&&el('ocrSelected').getClientRects().length,'no selection remains visible but disabled');
+ const inactiveCount=requests.filter(r=>r.route==='ocr-start').length;el('ocrSelected').click();assert(requests.filter(r=>r.route==='ocr-start').length===inactiveCount,'disabled selection cannot start OCR');
+ assert(getComputedStyle(el('ocrSelected').closest('label')).color==='rgb(133, 133, 133)','unavailable selection is gray');
+ el('ocrKeep').click();el('ocrSetupCancel').click();assert(!el('ocrSetupDialog').open&&!requests.some(r=>r.route==='ocr-start'),'cancel starts nothing');
+ el('aiToolsButton').click();el('translationToolsBranch').click();assert(el('translationSetupDialog').open&&!el('aiToolsDialog').open,'translation work dialog');
+ el('correctionsButton').click();assert(hostMessages.at(-1)==='corrections:fixture','native correction editor from translation options');el('translationSetupCancel').click();
+ const realFetch=window.fetch;
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options?.body||'{}');
+  if(url==='/ocr-start'||url==='/translation-start'){requests.push({route:url.slice(1),args});return new Response(JSON.stringify({id:'test-job',running:false,review_required:false,message:'완료',completed:2,total:2,skipped:0,errors:[]}));}
+  if(url==='/load')return new Response(JSON.stringify(book));
+  return realFetch(url,options);
+ };
+ select('a',false);select('b',false,true);el('aiToolsButton').click();el('ocrToolsBranch').click();
+ assert(!el('ocrSelected').disabled&&el('ocrReplace').checked,'selection enables range; each new setup defaults to replacement');el('ocrSelected').click();el('ocrKeep').click();
+ assert(!requests.some(r=>r.route==='ocr-start'),'choosing extraction options does not start');el('ocrSetupStart').click();await wait(100);
+ const request=requests.filter(r=>r.route==='ocr-start').at(-1)?.args;
+ assert(request.mode==='cards'&&request.cards.join(',')==='a,b'&&request.book==='fixture'&&request.existing==='keep','confirmed selected-card request captures both pages and policy');
+ assert(!regionEnabled&&!el('ocrSetupDialog').open&&!document.querySelector('dialog:modal'),'OCR leaves reader interactive');
+ book.cards[1][0].original='';startOcr();el('ocrEmpty').click();el('ocrSetupStart').click();await wait(100);
+ const emptyRequest=requests.filter(r=>r.route==='ocr-start').at(-1).args;
+ assert(emptyRequest.mode==='empty'&&emptyRequest.existing==='replace'&&!emptyRequest.cards,'empty-source boxes use automatic book-wide targeting');book.cards[1][0].original='source b';
+ el('aiToolsButton').click();el('translationToolsBranch').click();el('translateSelected').click();el('translationOverwrite').click();
+ assert(!requests.some(r=>r.route==='translation-start'),'translation options wait for confirmation');el('translationSetupStart').click();await wait(100);
+ const translationRequest=requests.filter(r=>r.route==='translation-start').at(-1).args;
+ assert(translationRequest.mode==='cards'&&translationRequest.cards.join(',')==='a,b'&&!translationRequest.overwrite&&!translationRequest.auto_detect,'translation scope and existing-result option passed together');
+ assert(hostMessages.includes('progress-translation')&&!el('translationSetupDialog').open,'confirmed translation opens separate progress window');
+ assert(!document.getElementById('boxExtract'),'no extraction shortcut in background menu');
+ fixtureState.has_custom=true;fixtureState.cards={b:false};fixtureState.mode='all';await BoxTranslations.reload();
+ const saved=JSON.stringify(fixtureState);let confirmations=[];window.confirm=message=>{confirmations.push(message);return false;};
+ BoxTranslations.menu('a','balloon',['a']);el('boxTranslationToggle').click();await BoxTranslations.flush();
+ assert(JSON.stringify(fixtureState)===saved&&confirmations.length===1,'cancel preserves custom visibility');
+ window.confirm=message=>{confirmations.push(message);return true;};
+ BoxTranslations.menu('a','balloon',['a']);el('boxTranslationToggle').click();await BoxTranslations.flush();
+ assert(fixtureState.mode==='custom'&&fixtureState.custom_base&&fixtureState.cards.a===false&&!('b' in fixtureState.cards),'confirmed all-mode edit creates fresh custom config');
+ assert(confirmations.at(-1).includes('모두 보기')&&confirmations.at(-1).includes('새 사용자 정의'),'confirmation describes baseline and reset');
+ fixtureState.card_styles.a={font_size:31};await BoxTranslations.reload();
+ await el('bubbleToolsButton').onclick();
+ document.querySelector('[data-bt-mode="custom"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:500,clientY:100}));await wait(40);
+ assert(el('btCustomResetMenu').open&&el('btCustomResetMenu').querySelectorAll('button').length===1&&el('btReset').textContent==='초기화','custom right click has one reset item');
+ el('btReset').click();await BoxTranslations.flush();
+ assert(!el('btCustomResetMenu').open&&!fixtureState.has_custom&&fixtureState.mode==='all'&&fixtureState.card_styles.a.font_size===31,'reset clears visibility only');
+ el('bubbleToolsMenu').close();el('boxTranslationToolbarToggle').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));await wait(30);
+ assert(!el('bubbleToolsMenu').open&&!el('btContextSettings'),'subtitle right click no longer opens settings');
+ assert(JSON.parse(el('boxTranslationToolbarToggle').dataset.tooltipMouse).length===1,'tooltip omits removed right click');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: unified work dialogs, confirmation gating, default replacement, selected/empty OCR scopes, translation options and visibility controls</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');});
+</script>

@@ -1,0 +1,145 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,message)=>{if(!value)throw Error(message);};
+async function until(predicate,name){
+ for(let i=0;i<120&&!predicate();i++)await wait(10);
+ assert(predicate(),name+' '+testErrors.join('/'));
+}
+(async()=>{
+ await wait(100);hideLibrary();
+ const app=ReaderApp,oldFetch=window.fetch,jobs=[],writes=[];
+ const blank=(id,boxed=true)=>({id,original:'',reading:'',translation:'',note:'private',...(boxed?{bbox:[100,100,200,200],iw:1000,ih:1400}:{})});
+ book={book:'fixture',title:'Regions',series:'Test',volume:'1',refs:['1.svg','2.svg'],source_language:'en',target_language:'ko',language_revision:7,
+       page:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[blank('a'),blank('unboxed',false)],1:[blank('b')]}};
+ const models={openai:'gpt-5.3-codex',xai:'grok-4.6'};
+ let provider='openai',make_reading=true,hasKey=true,failSave=false,nextBook=null;
+ window.fetch=async(url,options)=>{
+  const route=url.slice(1),args=JSON.parse(options?.body||'{}');
+  let result;
+  if(route==='api-translation-defaults'){
+   if(args.provider){provider=args.provider;make_reading=args.make_reading;}
+   result={provider,model:models[provider],key_saved:hasKey,make_reading};
+  }else if(route==='api-translation-settings'){
+   result={provider:args.provider,model:models[args.provider],key_saved:hasKey};
+  }else if(route==='api-translation-configure'){
+   writes.push(args);models[args.provider]=args.model;
+   result={provider:args.provider,model:args.model,key_saved:hasKey};
+  }else if(route==='translation-start'){
+   jobs.push(args);
+   nextBook=structuredClone(book);
+   const list=nextBook.cards[args.page];
+   const card=args.card?list.find(c=>c.id===args.card):blank('new',false);
+   if(!args.card)list.push(card);
+   if(args.bbox)Object.assign(card,{bbox:args.bbox,iw:args.iw,ih:args.ih});
+   card.original='Read '+card.id;card.translation='번역 '+card.id;
+   await wait(30);
+   result={id:'job',completed:1,total:1,errors:[],review_required:false,running:false,message:'ok',result_card:card.id};
+  }else if(route==='load'&&nextBook){result=nextBook;nextBook=null;}
+  else if(route==='save'&&failSave)return new Response(JSON.stringify({error:'save failed'}),{status:400});
+  else return oldFetch(url,options);
+  return new Response(JSON.stringify(result),{status:200});
+ };
+ show();await Promise.all([el('pic'),el('secondPage')].map(image=>image.decode()));size();await BoxTranslations.reload();await wait(80);
+ const background=(page=1,id=null)=>app.boxMenu.openBoxContext({clientX:innerWidth-6,clientY:innerHeight-5,
+  target:el(page?'secondPage':'pic'),preventDefault(){},stopPropagation(){}},id,id?'box':'background');
+ function pointer(type,layer,fx,fy){
+  const r=layer.getBoundingClientRect();
+  layer.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,button:0,clientX:r.left+r.width*fx,clientY:r.top+r.height*fy}));
+ }
+ function draw(layer){pointer('pointerdown',layer,.2,.25);pointer('pointermove',layer,.55,.5);pointer('pointerup',layer,.55,.5);}
+ const cancel=()=>el('canvas').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+ background();
+ assert(!document.getElementById('boxApiNew')&&!document.getElementById('boxExtract')&&el('boxNew').getClientRects().length&&!el('boxApiRead').getClientRects().length,'background keeps manual creation only');
+ const menuRect=el('boxContext').getBoundingClientRect();
+ assert(el('boxNew').textContent==='새 박스 영역'&&el('boxNew').title==='새 카드 생성','new card hint is in tooltip only');
+ assert(menuRect.right<=innerWidth&&menuRect.bottom<=innerHeight,'menu stays on screen');
+ await app.cardApi.readCard(null,1);
+ assert(regionEnabled&&regionLayer===el('secondBoxes')&&!jobs.length,'waits for second page drag');
+ draw(el('boxes'));assert(regionEnabled&&!jobs.length,'wrong layer ignored');
+ cancel();assert(!regionEnabled&&!jobs.length,'cancel never sends an image');
+ await app.cardApi.readCard(null,1);
+ draw(el('secondBoxes'));
+ await until(()=>jobs.length===1&&!app.translation.translationWatchActive,'new card');
+ const first=jobs[0];
+ assert(first.mode==='api_region'&&first.api_model===models.openai&&first.engine==='openai'&&!first.card,'direct image request');
+ assert(first.page===1&&first.ref==='2.svg'&&first.language_revision===7&&first.iw===1000&&first.ih===1400,'correct page and revision');
+ assert([200,350,350,350].every((n,i)=>Math.abs(first.bbox[i]-n)<=1),'correct coordinates');
+ assert(book.cards[1].length===2&&book.cards[1][1].id==='new'&&selectedCards.has('new')&&book.page===0,'select new card on spread');
+ assert(!regionEnabled&&!el('aiWorkDialog').open&&!el('editor').open,'skip normal OCR dialog');
+ app.cardEditor.edit(book.cards[0][0],0);
+ await until(()=>el('cardApiModel').textContent.includes(models.openai),'editor model');
+ assert(el('translateEditing').disabled&&!el('cardApiRead').disabled&&el('cardApiRead').getClientRects().length,'read empty original');
+ const sourceField=el('editor').querySelector('[name=original]');
+ sourceField.value='source';sourceField.dispatchEvent(new Event('input',{bubbles:true}));
+ function assertFramed(id){
+  const style=getComputedStyle(el(id));
+  assert(style.borderTopWidth==='1px'&&[style.backgroundColor,style.borderTopColor].every(color=>color!=='rgba(0, 0, 0, 0)'),'visible AI button frame '+id);
+ }
+ for(const id of ['cardApiRead','translateEditing']){
+  assertFramed(id);
+  const button=el(id),icon=button.querySelector('svg').getBoundingClientRect(),rect=button.getBoundingClientRect();
+  assert(!button.textContent&&button.title.includes('번역')&&icon.width===20&&icon.height===20,'AI icon and tooltip '+id);
+  assert(Math.abs(icon.left+icon.right-rect.left-rect.right)<1&&Math.abs(icon.top+icon.bottom-rect.top-rect.bottom)<1,'centered '+id);
+ }
+ sourceField.value='';sourceField.dispatchEvent(new Event('input',{bubbles:true}));
+ await el('cardApiSettings').onclick();
+ assert(el('cardApiDefaults').open&&el('cardApiProvider').value==='openai'&&el('cardApiDefaultModel').value===models.openai,'initial settings');
+ assert(![...el('cardApiModels').options].some(o=>o.value.includes('5.3')),'saved 5.3 remains editable but excluded from suggestions');
+ el('cardApiProvider').value='xai';await el('cardApiProvider').onchange();
+ assert(el('cardApiDefaultModel').value===models.xai&&el('editor').open,'select saved provider');
+ assert(el('cardApiReading').disabled&&!el('cardApiReading').checked,'disable reading for English');
+ el('cardApiDefaultModel').value='grok-custom';
+ await el('cardApiForm').onsubmit({preventDefault(){}});
+ assert(provider==='xai'&&make_reading&&jobs.length===1&&!el('cardApiDefaults').open,'preserve Japanese default when editing English');
+ assert(JSON.stringify(writes)==='[{"provider":"xai","model":"grok-custom"}]','no key written');
+ el('editor').querySelector('[name=note]').value='my note';
+ failSave=true;await el('cardApiRead').onclick();
+ assert(jobs.length===1&&el('editor').open&&!el('editorTranslationError').hidden,'save failure blocks a paid request');
+ failSave=false;await el('cardApiRead').onclick();
+ assert(jobs.length===2&&jobs[1].card==='a'&&!jobs[1].bbox&&jobs[1].engine==='xai'&&jobs[1].api_model==='grok-custom','read saved box');
+ assert(JSON.stringify(jobs[1].expected_box.bbox)==='[100,100,200,200]','protect against a changed box');
+ assert(!JSON.stringify(jobs).includes('my note')&&book.cards[0][0].note==='my note','notes saved locally');
+ await pending;await wait(40);
+ assert(!el('editor').open&&book.cards[0][0].original==='Read a','apply box result without reopening editor');
+ select('unboxed',false);
+ document.querySelector('.card[data-card="unboxed"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ assert(el('contextApiRead').getClientRects().length,'single card menu');
+ await el('contextApiRead').onclick();
+ assert(regionEnabled&&regionLayer===el('boxes')&&jobs.length===2,'draw for unboxed card');
+ draw(el('boxes'));
+ await until(()=>jobs.length===3&&!app.translation.translationWatchActive,'unboxed card');
+ assert(jobs[2].card==='unboxed'&&jobs[2].page===0&&jobs[2].bbox&&book.cards[0].length===2,'no duplicate');
+ background(1,'b');
+ assert(el('boxApiRead').getClientRects().length,'existing box menu');
+ assertFramed('boxApiRead');
+ assert(el('boxApiRead').querySelector('svg').getBoundingClientRect().width>0&&el('boxApiRead').getAttribute('aria-label').includes('AI')&&!el('boxApiRead').textContent.includes('API'),'AI tool icon in box menu');
+ for(const id of ['boxApiRead','boxMove','boxEyedropper']){
+  const button=el(id).getBoundingClientRect(),icon=el(id).querySelector('svg').getBoundingClientRect();
+  const peer=el('boxMove').getBoundingClientRect();
+  assert(button.width===peer.width&&button.height===peer.height&&icon.width===20&&icon.height===20,id+' matches box tool sizing');
+  assert(Math.abs(icon.left+icon.right-button.left-button.right)<1&&Math.abs(icon.top+icon.bottom-button.top-button.bottom)<1,id+' centered in button');
+ }
+ await el('boxApiRead').onclick();
+ assert(jobs.length===4&&jobs[3].card==='b'&&jobs[3].page===1,'read existing second box');
+ await app.cardApi.readCard(null,0);book.language_revision++;
+ draw(el('boxes'));await wait(50);assert(jobs.length===4,'stale language blocked');
+ book.source_language='ja';background(0);await el('boxApiSettings').onclick();
+ assert(!el('cardApiReading').disabled&&el('cardApiReading').checked,'Japanese reading restored');
+ el('cardApiReading').checked=false;await el('cardApiForm').onsubmit({preventDefault(){}});
+ assert(!make_reading&&jobs.length===4,'Japanese preference saved without request');
+ hasKey=false;background(0,'a');await el('boxApiRead').onclick();
+ assert(el('cardApiDefaults').open&&!regionEnabled&&jobs.length===4,'missing key opens settings');
+ await el('cardApiCredentials').onclick();
+ assert(el('apiSettingsDialog').open&&el('apiSettingsTitle').textContent.includes('Grok'),'shared settings for selected provider');
+ el('apiSettingsDialog').close();el('cardApiDefaults').close();
+ for(const engine of ['codex','grok']){
+  provider=engine;models[engine]=engine+' CLI';
+  background(1,'b');await until(()=>el('boxApiRead').title.includes(models[engine]),'CLI tooltip');
+  const count=jobs.length;await el('boxApiRead').onclick();
+  assert(jobs.length===count+1&&jobs.at(-1).engine===engine&&jobs.at(-1).card==='b'&&!el('cardApiDefaults').open,'CLI image read without API key');
+ }
+ assert(!requests.some(r=>['ocr-start','api-translation-models','batch-start'].includes(r.route)),'no local OCR or unintended connections');
+ assert(!testErrors.length,testErrors.join(' / '));
+ document.body.innerHTML='<pre id="test-result">PASS: direct card and settings</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>

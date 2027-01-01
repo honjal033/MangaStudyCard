@@ -1,0 +1,48 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,message)=>{if(!value)throw Error(message);};
+(async()=>{
+ await wait(100);await showLibrary();
+ assert(!testErrors.length,testErrors.join('; '));
+ assert(!el('libraryDialog').hidden&&el('libraryList').querySelector('[data-library-book="fixture"]'),'registered book visible at startup');
+ assert(el('library').getClientRects().length&&typeof el('library').onclick==='function','header library visible and connected');
+ el('library').click();await wait(30);assert(hostMessages.at(-1)==='library','header opens native library');
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg','2.svg'],page:0,view:{spreadView:false,reverseSpread:false,pairOffset:0},cards:{0:[]}};
+ show();await el('pic').decode();size();await BoxTranslations.reload();await new Promise(requestAnimationFrame);
+ el('canvas').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ assert(!el('boxContext').hidden&&!el('contextLibrary')&&!el('contextFull'),'background menu opens without removed icons');
+ assert(!el('contextNavigation')&&!el('contextViewActions')&&el('boxNew').getClientRects().length&&el('bookmarkAdd').getClientRects().length,'text actions remain without icon rows');
+ assert([...el('boxContext').querySelectorAll('button')].filter(n=>n.getClientRects().length).every(n=>!n.querySelector('svg')),'no visible background action icons');el('boxContext').hidden=true;
+ assert(!el('languageBranch')&&!el('spreadBranch')&&!el('pageViewSettings'),'obsolete background/settings entries removed');
+ assert(el('pageViewButton').closest('header')&&!el('pageViewButton').textContent.trim()&&el('pageViewButton').querySelector('svg'),'page-view icon in top toolbar only');
+ const single=el('spreadOptions').querySelector('[data-page-view="single"]'),spread=el('spreadOptions').querySelector('[data-page-view="spread"]');
+ el('pageViewButton').click();assert(el('spreadOptions').open&&single.getAttribute('aria-pressed')==='true'&&el('pairPlus').hidden,'single-page menu state');
+ spread.click();await wait(40);assert(spreadView&&hasSecondPage()&&el('spreadOptions').open,'two-page choice applies and settings remains open');
+ el('pageViewButton').click();assert(!el('pairPlus').hidden&&spread.getAttribute('aria-pressed')==='true','spread menu exposes pair adjustment');
+ el('spreadOptions').querySelector('[data-direction="reverse"]').click();assert(reverseSpread&&el('pageSpread').classList.contains('reverse'),'direction applies from top menu');
+ el('pageViewButton').click();el('pairPlus').click();assert(book.page===1&&pairOffset===1,'pair adjustment applies');
+ el('pageViewButton').click();single.click();assert(!spreadView&&!hasSecondPage(),'single-page selection restores one page');
+ el('spreadClose').click();book.page=0;book.cards[0]=[{id:'fields-test',original:'source',reading:'발음',translation:'번역',note:'주석'}];show();await wait(40);
+ await el('bubbleToolsButton').onclick();el('cardFieldSettings').open=true;
+ assert(el('bubbleToolsMenu').contains(el('cardFieldSettings'))&&el('cardFieldSettings').querySelectorAll('[data-card-field]').length===4,'content visibility integrated into card menu');
+ const original=document.querySelector('[data-card-field="original"]');original.click();
+ assert(document.querySelector('.card [data-field="original"]').hidden&&!document.querySelector('.card [data-field="translation"]').hidden,'original checkbox affects only original card text');
+ render();assert(document.querySelector('.card [data-field="original"]').hidden,'visibility survives page-card rendering');original.click();el('bubbleToolsMenu').close();
+ assert(el('aiToolsButton').closest('header')&&el('aiToolsButton').querySelector('svg'),'AI tools has dedicated top icon');
+ el('aiToolsButton').click();
+ assert(el('aiWorkDialog').open&&!el('aiToolsDialog')&&!el('apiTranslationBranch'),'toolbar opens work dialog directly');
+ const beforeWork=requests.filter(r=>r.route==='ocr-start'||r.route==='translation-start').length;
+ assert(el('aiWorkDialog').open&&el('aiDoOcr').checked&&el('aiDoTranslation').checked&&el('aiScopeCards').disabled,'unified defaults and disabled selection');el('aiWorkCancel').click();
+ el('aiToolsButton').click();el('aiWorkForm').elements.engine.value='xai';el('aiWorkForm').onchange();assert(el('aiWorkDialog').open&&el('aiWorkForm').elements.engine.value==='xai','provider chosen within work dialog');el('aiOverwrite').click();assert(!el('aiOverwrite').checked&&el('aiWorkDialog').open,'options edited before run');el('aiWorkCancel').click();
+ assert(requests.filter(r=>r.route==='ocr-start'||r.route==='translation-start').length===beforeWork,'opening and cancelling work dialogs never starts a model');
+ el('toolsButton').click();assert(el('toolsDialog').open&&!el('toolsDialog').querySelector('[data-card-field],#pageViewButton,#ocrPage'),'general settings excludes moved controls');el('toolsDialog').close();
+
+ ReaderUndo.update(3,5,0);const badge=el('undoCountBadge'),button=el('undoEdit'),badgeRect=badge.getBoundingClientRect(),iconRect=button.querySelector('svg').getBoundingClientRect();
+ assert(badge.textContent==='3'&&!/[\[\]()]/.test(badge.textContent),'badge contains digits only');
+ assert(getComputedStyle(badge).borderRadius==='4px'&&badgeRect.left<iconRect.right&&badgeRect.top<iconRect.bottom,'rounded badge slightly overlaps icon');
+ assert(button.querySelector('path').getAttribute('stroke-width')==='2.3','clear thicker arrow');
+ const x=el('library').getBoundingClientRect().left;ReaderUndo.update(2,5,1);assert(!el('redoEdit').hidden&&el('library').getBoundingClientRect().left===x,'redo does not shift library');
+ assert(!testErrors.length,testErrors.join('; '));
+ document.body.innerHTML='<pre id="test-result">PASS: top page-view and AI menus, card-field visibility, menu action routing, background cleanup, startup and toolbar history</pre>';
+})().catch(error=>{const output=document.createElement('pre');output.id='test-result';output.textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(output);});
+</script>

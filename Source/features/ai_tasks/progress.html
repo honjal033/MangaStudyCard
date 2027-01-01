@@ -1,0 +1,30 @@
+<!doctype html><meta charset="utf-8"><title>번역 작업 진행</title>
+<style>body{background:#202521;color:#eceee6;font:16px "Malgun Gothic",sans-serif;margin:24px}progress{width:100%;accent-color:#acc88c}button{padding:6px 12px}pre{white-space:pre-wrap}</style>
+<h3>작업 진행 상황</h3><p id="status"></p><progress></progress><p><button>작업 취소</button></p><pre></pre>
+<script>
+const mode=()=>location.hash==='#batch'?'batch':location.hash==='#ocr'?'ocr':'translation';
+async function request(action){
+ const response=await fetch('/'+mode()+'-'+action,{method:'POST',headers:{'X-Reader':'__TOKEN__','Content-Type':'application/json'},body:'{}'});
+ if(!response.ok)throw Error(await response.text());
+ return response.json();
+}
+const button=document.querySelector('button'),statusLine=document.querySelector('#status');
+button.onclick=async()=>{try{await request('cancel');}catch(e){statusLine.textContent=e.message;}};
+async function update(){
+ try{
+  const requestedMode=mode();
+  const state=await request('status');
+  if(mode()!==requestedMode){setTimeout(update,0);return;}
+  document.querySelector('h3').textContent=requestedMode==='ocr'?'원문 추출 진행 상황':'작업 진행 상황';
+  statusLine.textContent=state.message+' · '+state.completed+'/'+state.total+(requestedMode==='ocr'?' · 건너뜀 '+state.skipped:'');
+  const bar=document.querySelector('progress');bar.max=Math.max(1,state.total);bar.value=state.completed;
+  button.hidden=!state.running;
+  document.querySelector('pre').textContent=state.errors.map(e=>(e.page===undefined?'':(e.page+1)+'페이지 · ')+(e.message||e)).join('\n');
+  if(state.id && !state.running && state.cancelled===false && !state.errors.length && state.completed===state.total){
+   window.chrome?.webview?.postMessage('progress-complete');
+  }
+ }catch(e){statusLine.textContent=e.message;}
+ setTimeout(update,800);
+}
+update();
+</script>

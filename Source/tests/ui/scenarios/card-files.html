@@ -1,0 +1,124 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms));const assert=(value,message)=>{if(!value)throw Error(message);};
+(async()=>{
+ await wait(100);book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg'],page:0,mode:'right',view:{},cards:{0:[]}};show();await wait(100);
+ let info={path:'C:/fixture/01.epub → OPS/subs.mscd',save_path:'C:/fixture/01.mscd',automatic:'C:/fixture/01.mscd',exists:true,manual:false};const oldFetch=window.fetch,fileCalls=[];
+ window.fetch=async(url,options)=>{const args=JSON.parse(options?.body||'{}');
+  if(url==='/load')return new Response(JSON.stringify(book),{status:200});
+  if(url.startsWith('/card-file-')){fileCalls.push({url,args});if(url==='/card-file-link'||url==='/card-file-save-as')info={...info,path:args.path,save_path:args.path,manual:true};if(url==='/card-file-auto')info={...info,path:info.automatic,save_path:info.automatic,manual:false,edit_copy:false};return new Response(JSON.stringify(info),{status:200});}
+  return oldFetch(url,options);
+ };
+ const button=[...document.querySelectorAll('button')].find(b=>b.textContent.startsWith('카드 파일 · 연결'));
+ await button.onclick();assert(el('boxTranslationPreferences').open&&el('btCardPath').getClientRects().length,'path visible in card file settings');assert(el('btCardPath').textContent.includes('자동 연결')&&el('btAutomatic').hidden,'automatic connection status');
+ assert(el('btCardPath').textContent.includes('OPS/subs.mscd')&&el('btCardPath').textContent.includes(info.save_path),'embedded source and external save location visible');
+ await el('btImport').onclick();const request=JSON.parse(hostMessages.at(-1).slice('card-pick:'.length));assert(request.action==='open'&&request.book==='fixture'&&request.path===info.save_path,'native open request uses a filesystem path');assert(fileCalls.every(v=>v.url==='/card-file-info'),'opening picker alone does not replace cards');
+ await Promise.all(hostCallbacks.map(cb=>cb({data:{cardFile:{book:'fixture',path:'C:/custom/renamed.mscd',action:'open'}}})));assert(fileCalls.some(v=>v.url==='/card-file-link')&&!el('btAutomatic').hidden&&el('btCardPath').textContent.includes('직접 연결'),'native result links and shows path');
+ await el('btExport').onclick();assert(JSON.parse(hostMessages.at(-1).slice(10)).action==='save_as','native Save As request');
+ await Promise.all(hostCallbacks.map(cb=>cb({data:{cardFile:{book:'fixture',path:'C:/custom/copy.mscd',action:'save_as'}}})));assert(fileCalls.some(v=>v.url==='/card-file-save-as'),'save-as response routed');
+ await el('btAutomatic').onclick();assert(el('btAutomatic').hidden&&fileCalls.at(-1).url==='/card-file-info','return to automatic connection');
+ el('boxTranslationPreferences').close();
+ const app=ReaderApp,selectedFetch=window.fetch;
+ let droppedSource,loadedCards=[],linkError='';
+ app.imports.host.postMessageWithAdditionalObjects=(action,files)=>{
+  assert(action==='drop'&&files.length===1,'native bridge resolves one Explorer file');
+  droppedSource='C:/custom/'+files[0].name;
+  queueMicrotask(()=>hostCallbacks.forEach(cb=>cb({data:{source:droppedSource}})));
+ };
+ window.fetch=async(url,options)=>{
+  if(url==='/load')return Response.json({...book,cards:{0:loadedCards}});
+  if(url==='/card-file-link'&&linkError)return new Response(linkError,{status:400});
+  if(url==='/open'||url==='/library-pick')throw Error('subtitle routed as a comic');
+  return selectedFetch(url,options);
+ };
+ async function drop(name){
+  const dataTransfer=new DataTransfer();dataTransfer.items.add(new File(['fixture'],name));
+  el('canvas').dispatchEvent(new DragEvent('drop',{dataTransfer,bubbles:true,cancelable:true}));
+  await app.imports.openQueue;
+ }
+ loadedCards=[{id:'drop-a',original:'source',translation:'새 자막',bbox:[5,5,50,50],iw:100,ih:100}];
+ await drop('작품 자막.MSCD');
+ assert(fileCalls.some(v=>v.url==='/card-file-link'&&v.args.book==='fixture'&&v.args.path===droppedSource),'drop links the resolved path to current book');
+ assert(el('right').textContent.includes('새 자막')&&el('boxes').querySelector('[data-card="drop-a"]')&&el('status').textContent.includes('1개'),'current page cards and boxes update immediately');
+ linkError='페이지 파일 목록과 순서가 일치하지 않습니다.';await drop('wrong.mscd');
+ assert(el('status').textContent===linkError&&el('right').textContent.includes('새 자막'),'invalid drop preserves displayed cards and reports reason');
+ linkError='';loadedCards=[];await drop('empty.mscd');
+ assert(el('status').textContent.includes('0개')&&!el('right').querySelector('[data-card]'),'empty linked file reports zero and clears old cards');
+ let picked='';
+ window.fetch=async(url,options)=>{
+  picked=options.headers['X-Subtitle-Choice']||'';
+  if(picked)return Response.json({book:'fixture'});
+  return Response.json({subtitle_choice:{book:'volume.zip',files:[
+   {name:'folder/sub.mscd',inside:true,token:'inner'},{name:'volume.mscd',inside:false,token:'outer'}]}});
+ };
+ const choose=()=>app.transport.api('load',{book:'fixture'});
+ const skipped=choose().catch(e=>e.message);await wait(30);
+ const picker=()=>document.querySelector('#subtitleChoice[open]');
+ assert(picker().textContent.includes('압축 안folder/sub.mscd')&&picker().textContent.includes('압축 밖volume.mscd'),'inside/outside distinction');
+ picker().querySelector('footer button').click();
+ assert((await skipped).includes('취소')&&!picked,'no automatic selection on cancel');
+ const selected=choose();await wait(30);picker().querySelectorAll('div button')[1].click();
+ assert((await selected).book==='fixture'&&picked==='outer'&&!picker(),'external subtitle selection closes dialog');
+ window.fetch=async(url,options)=>{
+  const value=options.headers['X-Subtitle-Choice'];
+  if(value==='remaining')return Response.json({book:'fixture'});
+  return Response.json({subtitle_choice:{book:'vol.zip',stale:!!value,files:[
+   {name:'sub.mscd',inside:true,token:value?'remaining':'old',modified:'2027-01-01 10:00',count:2,pair:'ja → ko'}]}});
+ };
+ const refreshed=choose();await wait(30);picker().querySelector('button').click();await wait(50);
+ assert(picker()?.textContent.includes('새로고침')&&picker().textContent.includes('카드 2개'),'stale choices refresh with details and wait for input');
+ picker().querySelector('button').click();await refreshed;
+ const beforeConfirm=window.confirm;
+ window.confirm=()=>true;
+ window.fetch=async url=>Response.json(url==='/subtitle-preview'?{previewBook:'fixture',book:'preview-fixture'}:{preview_available:true,alignment_book:'fixture'});
+ const preview=await app.transport.api('open',{source:'test.cbz',offer_alignment:true});
+ assert(preview.previewBook==='fixture','warning permits a temporary view');
+ window.confirm=beforeConfirm;
+ let finish,approved=0;
+ window.fetch=async(url,options)=>{
+  if(options.headers['X-Subtitle-Upgrade']==='test-token'){
+   approved++;
+   return new Promise(resolve=>{finish=()=>resolve(Response.json({book:'fixture'}));});
+  }
+  return Response.json({subtitle_upgrade:{book:'Book',file:'old.mscd',target:'new.mscd',version:1,latest:'1.1',token:'test-token'}});
+ };
+ const openUpgrade=()=>app.transport.api('load',{book:'fixture'});
+ const cancel=openUpgrade().catch(e=>e.message);await wait(30);
+ const dialog=()=>document.querySelector('#subtitleUpgrade[open]');
+ assert(dialog()?.textContent.includes('1 → 1.1')&&!approved,'waits for approval');
+ dialog().querySelectorAll('button')[1].click();
+ assert(dialog().textContent.includes('정상적으로 작동하지 않을 수 있습니다')&&!approved,'warn before aborting');
+ assert(dialog().querySelectorAll('button')[1].textContent==='변환 취소','explicit final cancellation');
+ dialog().querySelectorAll('button')[1].click();
+ assert((await cancel).includes('취소')&&!approved&&!dialog(),'cancel without converting');
+ const opening=openUpgrade();await wait(30);
+ dialog().dispatchEvent(new Event('cancel',{cancelable:true}));
+ assert(dialog().querySelector('button').textContent==='계속 변환'&&!approved,'escape offers another chance');
+ dialog().querySelector('button').click();await wait(30);
+ assert(approved===1&&dialog()?.querySelector('progress').getClientRects().length,'one dialog shows progress');
+ finish();assert((await opening).book==='fixture'&&!dialog(),'successful upgrade auto closes');
+ let cap=20;
+ window.fetch=async(url,options)=>{
+  if(url==='/subtitle-recovery'){
+   const args=JSON.parse(options.body);
+   if('limit' in args)cap=args.limit;
+   return Response.json({limit:cap,used:90,files:[{name:'test.cbz',token:'one',size:90,time:1}],restored:args.restore?'copy.mscd':''});
+  }
+  if(url==='/ai-usage')return Response.json({rows:[
+   {engine:'openai',model:'gpt-6.2-sol',incoming:10,outgoing:20,calls:1,metered:1,kind:'estimated',usd:.012},
+   {engine:'codex',model:'CLI',incoming:2,outgoing:3,calls:1,metered:1,kind:'unknown',usd:0}]});
+  return oldFetch(url,options);
+ };
+ el('openRecovery').click();await wait(40);
+ const recovery=el('recoveryLimit').closest('dialog');
+ assert(recovery.open&&el('recoveryLimit').value==='20','default recovery limit');
+ el('recoveryLimit').value='15';recovery.querySelector('form button').click();await wait(40);
+ assert(cap===15,'changed recovery limit');
+ recovery.querySelector('section button').click();await wait(40);
+ assert(recovery.textContent.includes('copy.mscd'),'copied to a new file');recovery.close();
+ el('openUsage').click();await wait(40);
+ const usage=el('resetUsage').closest('dialog');
+ assert(usage.open&&usage.textContent.includes('$0.012000')&&usage.textContent.includes('금액 미확인'),'cost and unknown prices');
+ usage.close();
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: card path visibility, native open/save-as routing, connection status and automatic reset</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';document.getElementById('test-result').textContent='FAIL: '+error.stack;});
+</script>

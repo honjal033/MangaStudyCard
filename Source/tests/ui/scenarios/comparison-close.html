@@ -1,0 +1,66 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const originalFetch=window.fetch;
+ let outcome='ok',queries=0;
+ const reviews=[];
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options?.body||'{}');
+  if(url==='/translation-proposals'){
+   queries++;
+   return new Response(JSON.stringify(outcome==='empty'?[]:[{id:args.book+'-p',job:args.book+'-job',book:args.book,page:0,card:'a',original:'fixture',before:{translation:'기존',original:'fixture'},after:args.book==='a'?{translation:'새 결과',original:'corrected'}:{translation:'새 결과'},engine:'test'}]));
+  }
+  if(url==='/translation-review'){
+   reviews.push(args);
+   if(outcome==='error')return new Response('저장 오류',{status:400});
+   const conflicts=outcome==='conflict'?args.ids:[];
+   return new Response(JSON.stringify({applied:args.action==='approve'?args.ids.length-conflicts.length:0,conflicts}));
+  }
+  if(url==='/translation-finalize'){requests.push({route:'translation-finalize',args});return new Response(JSON.stringify({applied:0,skipped:1}));}
+  return originalFetch(url,options);
+ };
+ await showTranslationReview(null,[{book:'a',job:'a-job'},{book:'b',job:'b-job'}]);
+ assert(el('reviewDialog').open&&el('reviewItems').querySelectorAll('.proposal').length===2,'comparison renders multiple works');
+ const columns=el('reviewItems').querySelectorAll('.comparison-column');
+ assert(columns[0].textContent.includes('fixture')&&columns[1].textContent.includes('corrected')&&!columns[2].textContent.includes('fixture'),'image-corrected originals appear beside their translations');
+ assert(el('reviewDialog').querySelector('p').textContent.includes('기존 번역을 유지')&&el('reviewDialog').querySelector('p').textContent.includes('자동 적용'),'description matches keep-existing and fill-empty defaults');
+ const close=el('closeReview').getBoundingClientRect(),row=document.querySelector('.review-actions').getBoundingClientRect(),list=el('reviewItems').getBoundingClientRect();
+ assert(Math.abs(close.right-row.right)<1&&close.top>=list.bottom,'close is at bottom right');
+ el('closeReview').click();await wait(60);
+ assert(!el('reviewDialog').open&&requests.filter(r=>r.route==='translation-finalize').length===2,'closing finalizes both work scopes');
+ assert(!reviews.length,'checked rows are not implicitly approved by close');
+ const dialog=el('reviewDialog'),apply=el('approveTranslations');
+ const a={book:'a',job:'a-job'},b={book:'b',job:'b-job'};
+ const finalized=()=>requests.filter(r=>r.route==='translation-finalize').map(r=>r.args.job);
+ await showTranslationReview(a.job,[a]);
+ const before=queries;
+ apply.click();apply.click();await wait(70);
+ assert(!dialog.open&&queries===before,'apply closes without reloading or reopening an empty review');
+ assert(reviews.length===1&&reviews[0].action==='approve'&&reviews[0].ids.join()==='a-p','one approval for a double click');
+ assert(finalized().join()==='a-job,b-job,a-job'&&el('status').textContent.includes('1개 카드'),'one cleanup and non-modal success');
+ await showTranslationReview(null,[a,b]);
+ el('reviewItems').querySelectorAll('input')[1].checked=false;
+ await apply.onclick();await wait(60);
+ assert(!dialog.open&&reviews.length===2&&reviews[1].book==='a'&&finalized().slice(-2).join()==='a-job,b-job','apply only checked rows and finish both scopes');
+ await showTranslationReview(null,[a,b]);
+ await el('reviewItems').querySelectorAll('.comparison-column button')[1].onclick();
+ assert(dialog.open&&el('reviewItems').querySelectorAll('.proposal').length===1,'individual choice keeps other proposals');
+ await el('reviewItems').querySelector('.comparison-column button').onclick();await wait(60);
+ assert(!dialog.open&&reviews.at(-1).action==='discard','last individual choice closes the dialog');
+ outcome='empty';await showTranslationReview(a.job,[a]);
+ assert(!dialog.open,'no empty dialog when proposals are already resolved');
+ outcome='error';await showTranslationReview(a.job,[a]);const cleanups=finalized().length;
+ await apply.onclick();
+ assert(dialog.open&&el('reviewMessage').textContent.includes('저장 오류')&&!apply.disabled,'failed save stays open for retry');
+ outcome='conflict';await apply.onclick();
+ assert(dialog.open&&el('reviewMessage').textContent.includes('수정')&&finalized().length===cleanups,'conflict stays visible without discarding work');
+ outcome='ok';await apply.onclick();
+ assert(!dialog.open,'successful retry closes immediately');
+ await showTranslationReview(b.job,[b]);
+ assert(dialog.open&&finalized().length===cleanups+1&&finalized().at(-1)==='a-job','queued close only finalizes the previous job');
+ await el('discardTranslations').onclick();await wait(60);
+ assert(!dialog.open&&finalized().at(-1)==='b-job','discarding the final proposal also closes without a second confirmation');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: comparison close at bottom right, updated default explanation, scoped cleanup without implicit approval</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');});
+</script>

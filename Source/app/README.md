@@ -1,0 +1,15 @@
+# 실행과 연결
+
+- `bootstrap.py`: 앱 생성·Windows 실행기 연결·서버 시작.
+- `context.py`: 서비스 인스턴스와 명시된 의존성 연결.
+- `initialize.py`: 가벼운 스키마·목록 메타데이터 초기화. 전체 카드/모델/폴더 검색 금지.
+- `server.py`: loopback Host·토큰 검사와 응답. 기능 로직은 routes에 둔다.
+- `guards.py`: 진행 중 작업과 편집 충돌을 요청 전달 전에 차단.
+- `routes.py`: 정확한 HTTP 경로 → 담당 기능 함수. 새 경로는 이 목록에 등록한다.
+- `assets.py`: UI 허용 목록과 기능별 HTML 조합. 임의 파일 경로는 제공하지 않는다.
+- `frontend.json`에 등록한 화면 스크립트는 목록 순서대로 한 응답에 담아 제공한다. `startup.js`는 기능 정의가 등록된 뒤 초기화를 시작한다.
+- `lifecycle.js`: Windows 닫기 버튼과 종료 단축키의 카드·자막 저장 대기를 관리한다. 저장 실패 시 이유와 복사 가능한 자막 초안을 표시하고 다시 저장, 편집 계속, 저장하지 않고 종료 중에서 선택한다.
+- `window_sync.js`: 별도 목록/진행창과 현재 뷰어의 메시지·갱신 연결.
+- `native/`: Windows 창, 폴더 선택창, 교정 편집 창. 이 코드 변경 시 Source/build-reader.ps1로 실행기를 빌드한다.
+
+검사: `tests/run.py architecture`, `tests/run_ui.py startup lazy-library`.

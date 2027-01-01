@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manga Study Card</title>
+<link rel="stylesheet" href="/features/subtitles/style.css"><link rel="stylesheet" href="/ui/shell.css"><link rel="stylesheet" href="/features/translation/style.css">
+<button id="restoreHeader" title="상단 도구줄 다시 표시">상단 표시 ▾</button><header><span id="selectionStatus" role="status" hidden></span><div class="reader-heading"><span id="title">책 열기</span><span id="pageFilename" aria-label="현재 페이지 파일명"></span></div><div class="header-tools"><button id="undoEdit">↶ 편집 되돌리기</button><span id="redoSlot"><button id="redoEdit" hidden>편집 다시 실행</button></span><button id="library">만화 목록</button><button id="pageViewButton" aria-haspopup="dialog" aria-controls="spreadOptions" aria-expanded="false">페이지 보기</button><button id="aiToolsButton" aria-haspopup="dialog" aria-controls="aiWorkDialog" aria-expanded="false">AI 도구</button><button id="toolsButton" title="설정" aria-label="설정" aria-haspopup="dialog">⚙</button></div></header>
+<main><section id="canvas"><div id="empty"><h2>만화책 열기</h2><p>탐색기에서 이미지 폴더 또는 ZIP·CBZ·EPUB 파일을 이 창에 끌어 놓으세요.</p></div><div id="pageSpread"><div id="sheet" hidden><img id="pic" draggable="false" alt="현재 만화 페이지"><div id="boxes"></div></div><div id="secondSheet" hidden><img id="secondPage" hidden draggable="false" alt="다음 페이지"><div id="secondBoxes"></div></div></div></section><div id="cardDivider" role="separator" aria-label="만화 스크롤 및 카드 폭 조절" aria-orientation="vertical" tabindex="0" title="위아래로 만화 스크롤 · 좌우로 카드 폭 조절"><div id="canvasScrollThumb" role="scrollbar" tabindex="0" aria-label="만화 세로 스크롤" aria-controls="canvas" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"></div></div><aside id="cardPanel"><div id="right"></div></aside><button id="cardPanelToggle" type="button" hidden aria-controls="cardPanel" aria-expanded="true" aria-label="카드 창 접기"></button></main>
+<footer class="reader-footer"><div class="footer-nav footer-left"><span class="footer-slot"><button id="prevVolume" hidden>이전 권</button></span><span class="footer-slot"><button id="prev">← 이전</button></span></div><span id="counter" aria-label="현재 페이지 / 전체 페이지">0 / 0</span><div class="footer-nav footer-right"><span class="footer-slot"><button id="next">다음 →</button></span><span class="footer-slot"><button id="nextVolume" hidden>다음 권</button></span><span class="footer-slot"><button id="full">전체 화면</button></span></div></footer><div hidden><button id="minus">−</button><button id="spreadToggle">2페이지 보기</button><button id="plus">＋</button></div><span id="status" role="status"></span>
+<!-- view:features/viewer/views.html#spreadOptions -->
+<!-- view:ui/views.html#toolsDialog -->
+<dialog id="closeSaveDialog" class="work-dialog" aria-labelledby="closeSaveTitle" aria-describedby="closeSaveReason">
+ <h3 id="closeSaveTitle">저장하지 못한 변경이 있습니다</h3>
+ <p id="closeSaveReason"></p>
+ <label id="closeDraftLabel" hidden>저장하지 못한 편집 내용 · 복사할 수 있습니다<textarea id="closeDraftText" readonly></textarea></label>
+ <p>저장하지 않고 종료하면 마지막으로 저장한 내용까지만 남습니다.</p>
+ <div class="dialog-actions">
+  <button id="retryCloseSave" type="button" autofocus>다시 저장 후 종료</button>
+  <button id="exitWithoutSaving" type="button">저장하지 않고 종료</button>
+  <button id="continueEditing" type="button">편집 계속</button>
+ </div>
+</dialog>
+<!-- view:features/ocr/views.html#ocrSetupDialog -->
+<!-- view:features/translation/views.html#translationSetupDialog --><!-- view:features/cards/views.html#cardContext -->
+<!-- view:features/cards/views.html#editor -->
+<!-- view:features/library/views.html#libraryDialog -->
+<!-- view:features/library/views.html#renameDialog -->
+<!-- view:features/cards/views.html#textDialog -->
+<!-- view:features/library/views.html#mangaFoldersDialog -->
+<!-- view:ui/views.html#shortcutDialog -->
+<!-- view:features/viewer/views.html#pageDialog -->
+<!-- view:features/viewer/views.html#volumeTransition -->
+<!-- view:features/translation/views.html#translationDialog -->
+<!-- view:features/translation/views.html#reviewDialog -->
+<!-- view:features/translation/views.html#engineDialog -->
+
+<!-- view:features/viewer/views.html#bookmarksDialog --><!-- view:features/cards/views.html#shiftDialog -->
+<!-- view:features/cards/views.html#pageAlignmentDialog -->
+<!-- view:features/boxes/views.html#boxContext -->
+<!-- view:features/cards/views.html#cardFieldSettings -->
+<!-- view:features/ai_tasks/views.html#batchDialog -->
+<!-- view:features/ai_tasks/views.html#aiSizeDialog -->
+<div id="pointerMode" hidden aria-hidden="true"></div>
+<script>window.__READER_TOKEN__="__TOKEN__";</script>
+<!-- scripts -->
+</html>

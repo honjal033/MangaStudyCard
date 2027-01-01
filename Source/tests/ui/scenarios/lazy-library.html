@@ -1,0 +1,90 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),assert=(value,message)=>{if(!value)throw Error(message);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const api=ReaderApp.transport.api,settingsCount=()=>requests.filter(r=>r.route==='ui-settings').length;
+ const before=settingsCount(),[first,second]=await Promise.all([api('ui-settings',{}),api('ui-settings',{})]);
+ assert(settingsCount()===before+1&&first!==second,'concurrent settings reads coalesce');
+ await api('ui-settings',{hide_tooltip_keys:true});assert((await api('ui-settings',{})).hide_tooltip_keys,'updated settings');
+ assert(!requests.some(r=>r.route==='scan-manga'||r.route==='library-view'),'opening a directory never imports the tree');
+ assert(el('recentReading')&&!el('newCategory')&&el('libraryBookmarks')&&el('libraryFavorites'),'recent reading, saved shortcuts and folder navigation');
+ const original=window.fetch,folder={path:'shelf/sub',name:'sub',kind:'folder',favorite:false};
+ const other={path:'shelf/other',name:'other',kind:'folder'},nested={path:folder.path+'/inner',name:'inner',kind:'folder'};
+ const row=path=>[...el('libraryList').querySelectorAll('.library-file')].find(button=>button.dataset.libraryBook===path);
+ let starred=false,extra=false,release=null,calls=0,releaseChild=null;
+ const directories=[];let recent=[{source:'past.cbz',title:'지난 작품',page:2,total_pages:3}];
+ for(let i=1;i<5;i++)recent.push({source:'older'+i+'.cbz',title:'이전 작품 '+i,page:i,total_pages:10});
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options.body);
+  if(url==='/library-favorite'){starred=args.enabled;return Response.json(true);}
+  if(url!=='/library-folder')return original(url,options);
+  calls++;directories.push(args);
+  if(release===false)await new Promise(resolve=>release=resolve);
+  const inside=args.path===folder.path,child=args.path===nested.path,sibling=args.path===other.path;
+  if(child&&releaseChild===false)await new Promise(resolve=>releaseChild=resolve);
+  const entries=args.favorites?(starred?[{...folder,favorite:true}]:[]):inside?
+   [nested,{path:folder.path+'/1.cbz',name:'1.cbz',kind:'book'}]:child?
+   [{path:nested.path+'/bonus.cbz',name:'bonus.cbz',kind:'book'}]:sibling?[]:[{...folder,favorite:starred},other];
+  if(extra&&inside)entries.push({path:'new',name:'2.cbz',kind:'book'});
+  return Response.json({path:args.favorites?'':inside||child||sibling?args.path:'shelf',root:'shelf',parent:'',images:child?2:0,
+   volume:child?{...nested,kind:'pages',images:2}:null,entries,...(args.include_recent?{recent}:{})});
+ };
+ await showLibrary();
+ assert(!el('libraryDialog').querySelector('.library-location,#libraryParent,#libraryLocation'),'folder list has no parent or path row');
+ assert(!el('recentReading').hidden&&el('recentReadingList').textContent.includes('지난 작품2 / 3쪽'),'recent book and saved page appear at the top');
+ const recentRows=[...el('recentReadingList').querySelectorAll(':scope > li > button')];
+ assert(recentRows.length===5&&recentRows.every((button,i)=>button.querySelector('span').textContent===recent[i].title),'five recent works in reading order');
+ const bounds=recentRows.map(button=>button.getBoundingClientRect());
+ assert(bounds.every((rect,i)=>rect.height>0&&rect.width===bounds[0].width&&rect.left===bounds[0].left&&(!i||rect.top>=bounds[i-1].bottom)),'one full-width row per recent work');
+ el('libraryList').querySelector('.library-star').click();await wait(20);
+ await el('libraryFavorites').onclick();assert(el('libraryFavorites').getAttribute('aria-pressed')==='true'&&el('libraryList').textContent.includes('sub'),'folder favorite');
+ row(folder.path).click();await wait(25);assert(row(nested.path)&&directories.at(-1).favorite_root===folder.path,'favorite folder expands in place');
+ await el('libraryFolders').onclick();
+ row(folder.path).click();await wait(25);
+ assert(el('libraryFolders').getAttribute('aria-pressed')==='true'&&row(folder.path).getAttribute('aria-expanded')==='true'&&row(nested.path).closest('.library-children'),'single click expands beneath folder');
+ row(other.path).click();await wait(20);assert(row(nested.path)&&row(other.path).getAttribute('aria-expanded')==='true','sibling branches stay open');
+ ReaderApp.session.libraryWindow=true;
+ el('recentReadingList').querySelector('button').click();await wait(20);
+ assert(hostMessages.at(-1)==='load:past.cbz','standalone recent shortcut opens in reader');
+ const childRow=row(nested.path),arrow=childRow.parentElement.querySelector('.library-expand');
+ const loads=()=>hostMessages.filter(m=>m==='load:'+nested.path).length;
+ childRow.click();childRow.dispatchEvent(new MouseEvent('click',{detail:2}));childRow.dispatchEvent(new MouseEvent('dblclick',{detail:2}));
+ await wait(30);assert(loads()===1&&childRow.textContent.includes('2쪽')&&childRow.getAttribute('aria-expanded')==='false','folder name opens its own book once even on a double click');
+ childRow.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await wait(15);
+ assert(loads()===2,'Enter opens image folder');
+ arrow.click();await wait(20);assert(row(nested.path+'/bonus.cbz')&&!row('pages:'+nested.path)&&loads()===2,'arrow browses mixed folder without opening it');
+ await el('libraryText').onclick();
+ assert(requests.filter(r=>r.route==='library-resolve').at(-1).args.folders.length===0&&textBookIds[0]===nested.path,'image folder selects its own volume');
+ el('cancelText').click();
+ arrow.click();releaseChild=false;arrow.click();await wait(10);arrow.click();releaseChild();await wait(10);
+ assert(!row(nested.path+'/bonus.cbz'),'collapsed branch ignores stale loads');
+ extra=true;await wait(2650);assert(el('libraryList').textContent.includes('2.cbz'),'external additions appear automatically');
+ const books=[...el('libraryList').querySelectorAll('.library-file[data-kind="book"]')];
+ books[0].click();books[1].dispatchEvent(new MouseEvent('click',{ctrlKey:true}));
+ books[1].dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ assert(!el('libraryMenu').hidden&&librarySelected.size===2,'context menu keeps multi-selection');
+ await el('libraryText').onclick();assert(el('textDialog').open&&textBookIds.length===2,'text export resolves both selected paths');
+ el('cancelText').click();
+ extra=false;await ReaderApp.library.refreshLibrary();assert(!el('libraryList').textContent.includes('2.cbz'),'removed files disappear');
+ row(folder.path).click();await wait(10);row(other.path).click();await wait(10);assert(!row(nested.path)&&!el('libraryList').querySelector('.library-children'),'single click collapses and removes descendants');
+ const readCount=directories.length;await ReaderApp.library.refreshLibrary();assert(!directories.slice(readCount).some(args=>args.path===folder.path),'collapsed folders are not read');
+ release=false;const count=calls;
+ const a=ReaderApp.library.refreshLibrary(),b=ReaderApp.library.refreshLibrary();await wait(10);
+ assert(calls===count+1&&el('libraryList').textContent.includes('sub'),'coalesced refresh retains existing list');
+ ReaderApp.library.hideLibrary();release();await Promise.all([a,b]);assert(el('libraryDialog').hidden,'late refresh keeps reader open');
+ await ReaderApp.library.navigate(nested.path);assert(row(nested.path).textContent.includes('inner')&&row(nested.path).textContent.includes('2쪽'),'current image root appears under its actual name');
+ ReaderApp.session.libraryWindow=false;
+ window.fetch=async(url,options)=>url==='/open'?Response.json({book:'inner',title:'inner',refs:['1.svg','2.svg'],page:0,mode:'split',cards:{},view:{}}):original(url,options);
+ row(nested.path).click();await wait(30);assert(book.book==='inner'&&el('libraryDialog').hidden,'main reader opens current image folder directly');
+ window.fetch=async(url,options)=>{
+  if(url==='/library-folder')return Response.json({unchanged:true,recent});
+  if(url==='/open'&&JSON.parse(options.body).source==='past.cbz')return Response.json({book:'past',title:'지난 작품',refs:['1.svg','2.svg','3.svg'],page:1,cards:{},view:{spreadView:false}});
+  return original(url,options);
+ };
+ recent=[];await showLibrary();assert(!el('recentReadingList').querySelector('button')&&el('recentReadingList').hidden&&!el('recentReadingEmpty').hidden,'no stale shortcuts when history clears');
+ recent=[{source:'past.cbz',title:'지난 작품',page:2,total_pages:3}];await ReaderApp.library.refreshLibrary();
+ el('recentReadingList').querySelector('button').click();await wait(30);
+ assert(book.book==='past'&&book.page===1&&!el('libraryDialog').getClientRects().length,'recent shortcut resumes saved page in main reader');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: live directory, favorites, bookmarks, folder expansion, refresh and reader visibility</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>

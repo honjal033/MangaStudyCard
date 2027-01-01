@@ -1,0 +1,222 @@
+@font-face{font-family:"Source Han Sans KR";src:url("/fonts/SourceHanSansKR-Regular.otf") format("opentype");font-weight:400;font-style:normal;font-display:swap;}
+
+.box .box-translation-text,.box .box-translation-outline{position:absolute;display:block;pointer-events:none;user-select:none;box-sizing:border-box;color:#161616;background:transparent;paint-order:stroke fill;-webkit-text-stroke:2px #fff;border-radius:3px;padding:3px;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all;line-height:1.25;font-weight:500;letter-spacing:0;text-orientation:upright;overflow:hidden;z-index:1}
+.box .resize-handle{z-index:4}
+.bt-panel{width:min(430px,94vw);padding:12px;background:#292929;border:1px solid #505050;border-radius:3px;font-size:14px}
+.bt-panel h3{margin:0 0 10px;font-size:16px}
+.bt-panel label{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:6px 2px}
+.bt-panel select{max-width:230px;font-size:13px;padding:4px}
+.bt-panel input[type=number]{width:75px;background:#202020;color:inherit;padding:5px;border:1px solid #505050}
+.bt-panel hr{border:0;border-top:1px solid #484848;margin:8px 0}
+.bt-panel .display-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.bt-panel button{font-size:13px;padding:5px 10px;border-radius:3px}
+.bt-panel p{line-height:1.5;color:#b9c2b6;margin:8px 0;font-size:12px}
+#boxTranslationStatus{min-height:18px}
+
+.bt-panel{position:fixed;inset:auto;margin:0;width:min(350px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;box-shadow:0 8px 24px #0007;z-index:28}
+.bt-panel h3{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #484848;padding-bottom:7px}
+.bt-panel #btClose{background:transparent;border:0;padding:0 4px;font-size:22px;line-height:1}
+.bt-panel label:has(.bt-segments){display:block}
+.bt-panel .bt-segments{display:flex;margin-top:5px;gap:2px}
+.bt-panel .bt-segments button{flex:1;white-space:nowrap;border:1px solid #505050;background:#242424;color:inherit;margin:0;padding:6px 3px}
+.bt-panel .bt-segments button[aria-pressed=true]{background:#465c72;border-color:#91adc6;color:white}
+.bt-panel .bt-segments button:hover{background:#465c72}
+.bt-panel .bt-font-controls{display:flex;align-items:center;gap:3px}
+.bt-panel .bt-font-controls input{width:58px;text-align:center}
+.bt-panel .bt-font-controls button{padding:4px 9px}
+.bt-panel .bt-management{border-top:1px solid #484848;margin-top:8px;padding-top:8px}
+.bt-panel summary,#btQuick>summary{cursor:pointer;font-size:13px;padding:5px 8px}
+#btQuick>summary:hover{background:#465c72}
+#btQuick{border-bottom:1px solid #484848;margin-bottom:4px}
+#btQuick button{padding-left:22px}
+#boxTranslationStatus{font-size:11px!important;min-height:0}
+
+.bt-panel h3{gap:8px}.bt-panel h3 button:first-of-type{margin-left:auto}
+.bt-panel h3 button{border:0;background:transparent;color:inherit}
+.bt-preferences{inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px)}
+.bt-preferences::backdrop{background:#0005}
+
+body.library-home #boxTranslationToolbarToggle{display:none}
+#boxTranslationToolbarToggle[aria-pressed="true"]{border-color:#91adc6;background:#465c72}
+
+#bubbleToolsMenu{position:fixed;inset:auto;margin:0;width:290px;max-width:calc(100vw - 8px);max-height:calc(100vh - 8px);overflow:auto;padding:4px;background:#292929;color:inherit;border:1px solid #505050;border-radius:3px;box-shadow:0 4px 14px #0008}
+#bubbleToolsMenu::backdrop{background:transparent}
+#bubbleToolsMenu #btQuick{margin:0;border:0}
+#bubbleToolsMenu button{display:block;width:100%;margin:0;padding:6px 12px;border:0;border-radius:2px;background:transparent;text-align:left;font-size:13px;line-height:1.4}
+#bubbleToolsMenu button:hover,#bubbleToolsMenu button:focus-visible{background:#465c72}
+#bubbleToolsMenu #boxTranslationSettings{border-top:1px solid #484848;margin-top:4px;padding-top:9px}
+.bt-preferences fieldset{border:0;border-top:1px solid #484848;margin:10px 0;padding:4px 0}
+.bt-preferences legend{padding:0 6px 0 0;color:#c4e6a6;font-size:13px}
+
+.box .box-translation-background{position:absolute;inset:0;pointer-events:none;user-select:none;z-index:0;border-radius:inherit}
+
+#bubbleToolsMenu .bt-background-tools{padding:4px 8px 8px;border-bottom:1px solid #484848;margin-bottom:4px}
+#bubbleToolsMenu .bt-background-tools label{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+#bubbleToolsMenu .bt-background-tools input[type=checkbox]{margin-left:auto}
+#bubbleToolsMenu .bt-background-tools input[type=range]{flex:1;min-width:0;width:100px}
+#bubbleToolsMenu .bt-background-tools output{min-width:35px;text-align:right}
+
+.bt-card-directions{border-top:1px solid #484848;border-bottom:1px solid #484848;margin:4px 0;padding:3px 0}
+
+#btBoxOpacity{position:fixed;z-index:29;width:112px;padding:7px;background:#292929;border:1px solid #505050;border-radius:3px;box-shadow:0 3px 10px #0008;font-size:12px;line-height:1.4}
+#btBoxOpacity label{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px}
+#btBoxOpacity input{width:100%;margin:4px 0;order:2;accent-color:#a5ce82}
+#btBoxOpacity output{font-variant-numeric:tabular-nums}
+#btBoxOpacity button{font-size:11px;padding:2px 5px;margin-top:3px}
+
+.box .box-translation-outline{z-index:1;pointer-events:none;user-select:none}
+.box .box-translation-text{z-index:2;-webkit-text-stroke:0 transparent}
+
+#bubbleToolsMenu{overflow:visible}
+#bubbleToolsMenu .bt-submenu-arrow{margin-left:4px;color:#bfc5bf}
+#btOpacityFlyout{position:fixed;width:230px;padding:10px;background:#292929;border:1px solid #505050;border-radius:3px;box-shadow:0 4px 14px #0008;z-index:2}
+#btOpacityFlyout label{display:flex;align-items:center;gap:8px;font-size:13px}
+#btOpacityFlyout input{width:115px;min-width:0;accent-color:#a5ce82}
+#btOpacityFlyout output{min-width:32px;text-align:right}
+
+#btOpacityFlyout{position:static;width:auto;margin:2px 0 0;padding:5px 0 0;background:transparent;border:0;border-radius:0;box-shadow:none}
+#bubbleToolsMenu{overflow:auto}
+
+#boxContext.bt-balloon-only > :not(#boxTranslationToggle){display:none!important}
+
+.box .box-translation-text{pointer-events:auto}
+#boxContext[data-scope="balloon"]>:not(#btBalloonEdit):not(#boxMove):not(#boxTranslationToggle):not(#mergeSubtitles){display:none!important}
+#boxContext[data-scope="box"]>:not(#boxMove):not(#boxTranslationToggle):not(#boxEyedropper):not(#boxApiRead){display:none!important}
+#boxContext[data-scope="background"]>#boxEyedropper,#boxContext[data-scope="background"]>#boxMove,#boxContext[data-scope="background"]>#btBalloonEdit,#boxContext[data-scope="background"]>#boxTranslationToggle,#boxContext[data-scope="background"]>.bt-card-directions{display:none!important}
+
+
+
+/* Guides are drawn outside the page stacking contexts, above every card/box fill. */
+#btHoverLayer{position:fixed;inset:0;z-index:990;pointer-events:none;user-select:none;overflow:hidden}
+#btHoverLayer *{pointer-events:none}
+.bt-hover-ring{position:absolute;box-sizing:border-box;border:1px solid var(--guide-color);border-radius:2px;box-shadow:none}
+#canvas .box:hover:not(.active):not(.adjusting){border:1px solid transparent;background:transparent}
+
+.box .box-translation-text,.box .box-translation-outline{overflow:visible}
+#btPlacement .bt-dimension{display:flex;align-items:center;gap:4px}
+#btPlacement .bt-dimension input{width:64px;text-align:center}
+#btPlacement .bt-dimension button{padding:3px 7px}
+#btLinePreview{max-height:210px;overflow:auto;padding:8px;background:#1d1d1d;border:1px solid #505050;border-radius:3px}
+#btLinePreview button{display:block;width:100%;border:1px solid transparent;background:transparent;text-align:center;white-space:pre-wrap;line-height:1.4;margin:2px 0}
+#btLinePreview button[aria-pressed="true"]{background:#465c72;border-color:#91adc6}
+.bt-line-actions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+#boxTranslationToolbarToggle::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:#646a64;vertical-align:middle}
+#boxTranslationToolbarToggle[aria-pressed="true"]::before{background:#b6ed88;box-shadow:0 0 5px #b6ed8877}
+#boxTranslationToolbarToggle[aria-pressed="true"]{background:#303731;border-color:#4c554c}
+
+.box.link-preview,.card.link-preview{outline-width:1px;outline-offset:-1px}
+
+/* Nonmodal editing: keep the page operable, and the scope controls in view. */
+#btBalloonEditor{inset:auto;margin:0;width:310px;max-width:calc(100vw - 8px);padding:10px;max-height:calc(100vh - 16px);overflow:hidden;z-index:1001}
+#btBalloonEditor[open]{display:flex;flex-direction:column}
+#btBalloonEditor h3{flex:none;cursor:move;touch-action:none;margin-bottom:4px}
+#btBalloonEditor .bt-property-body{overflow:auto;min-height:0}
+#btBalloonEditor label{gap:6px;padding:4px 1px}
+#btBalloonEditor fieldset{border:0;border-top:1px solid #484848;margin:6px 0;padding:5px 0}
+#btBalloonEditor select{max-width:200px}
+.bt-edit-footer{flex:none;display:block!important;padding:6px 0 0!important;border-top:1px solid #505050;background:#292929}
+.bt-edit-scopes{display:flex;align-items:center;gap:8px;font-size:12px}
+.bt-edit-scopes label{white-space:nowrap}
+.bt-edit-scopes button{margin-left:auto}
+#btEditSelection,#btLocalStatus{margin:4px 0;font-size:11px}
+#btEditLayer{position:fixed;inset:0;z-index:991;pointer-events:none;overflow:hidden}
+.bt-edit-ring,.bt-edit-marquee{position:absolute;box-sizing:border-box;border:1px solid #d9a3ff;pointer-events:none}
+.bt-edit-marquee{background:#a66fd51a;border-style:dashed}
+#canvas.bt-editing{cursor:crosshair}
+#canvas.bt-editing .box-translation-text{cursor:move}
+#canvas.bt-editing .box{border-color:transparent!important;outline:none!important;background:transparent!important}
+.bt-color-controls{display:flex;align-items:center;gap:8px}
+.bt-color-controls input[type=color]{width:46px;height:27px;padding:1px;background:#202020;border:1px solid #686868;cursor:pointer}
+.bt-white-swatch,#bubbleToolsMenu .bt-white-swatch{display:inline-block;flex:none;width:25px;height:25px;padding:0!important;border:1px solid #888!important;border-radius:2px;background:#fff!important;cursor:pointer}
+#boxContext #btBalloonEdit,#boxContext #boxMove,#boxContext #boxEyedropper,#boxContext #boxApiRead,#boxContext #mergeSubtitles{display:flex;align-items:center;justify-content:center;width:38px;height:32px;padding:5px}
+#boxContext .toolbar-icon svg{width:20px;height:20px}
+
+#bubbleToolsMenu .bt-background-tools{border-top:1px solid #484848;border-bottom:0;margin-top:4px;margin-bottom:0}
+#btBalloonEditor :disabled{display:none}
+
+/* Balloon selection gets its own ink guides and compact action icons. */
+#boxContext[data-scope="balloon"]{display:flex;gap:2px;min-width:0}
+#boxContext[data-scope="box"]{display:flex;flex-direction:row;align-items:center;gap:2px;min-width:0}
+#boxContext #boxTranslationToggle{display:flex;align-items:center;justify-content:center;width:38px;height:32px;padding:5px}
+
+.bt-color-controls .toolbar-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:27px;padding:3px!important;margin:0}
+.bt-color-controls .toolbar-icon svg{width:18px;height:18px}
+.bt-color-palette{padding:2px 0 6px}
+.bt-swatches{display:flex;gap:5px;flex-wrap:wrap;margin:4px 0}
+.bt-color-swatch,#bubbleToolsMenu .bt-color-swatch{display:inline-block;width:23px;height:23px;padding:0;border:1px solid #777;border-radius:3px;flex:none}
+.bt-color-swatch:hover{outline:1px solid #bddc9d;outline-offset:1px}
+#bubbleToolsMenu .bt-color-controls .toolbar-icon{display:inline-flex;width:28px}
+#cardContext #cardShowBalloon{display:flex;align-items:center;justify-content:center;width:34px;height:30px;padding:4px}
+#cardShowBalloon svg{width:20px;height:20px}
+.bt-color-sampling{position:fixed;inset:0;z-index:2147483647;background:transparent;cursor:crosshair;outline:0}
+
+.bt-panel .bt-direction-icon{display:flex;align-items:center;justify-content:center;min-height:36px}.bt-direction-icon svg{width:32px;height:24px;pointer-events:none}
+
+.bt-inline-editing .box-translation-text,.bt-inline-editing .box-translation-outline{visibility:hidden}
+#btInlineText{position:fixed;z-index:1005;margin:0;padding:5px;border:1px solid #b58ed8;border-radius:2px;outline:none;resize:none;overflow:hidden;background:#fffffff2;color:#111;caret-color:#792eb6;white-space:pre;box-shadow:0 0 0 1px #d9a3ff33}
+
+/* Linked cards preview the live marquee, then retain every committed selection. */
+.card.linked-selected{border-color:#b1df83;background:rgba(83,111,65,.42)}
+.card.linked-preview{border-color:var(--linked-selection-color,#d9a3ff);background:rgba(166,111,213,.16)}
+
+/* Compact rule descriptions stay in the dedicated nonmodal detail panel. */
+.bt-rules-panel{width:min(430px,calc(100vw - 16px));z-index:1006}
+.bt-rules-panel[open]{display:flex;flex-direction:column;overflow:hidden}
+.bt-rules-panel>h3,.bt-rules-panel>p,.bt-rules-panel>footer{flex:none}
+.bt-rule-scroll{min-height:0;overflow:auto;overscroll-behavior:contain}
+.bt-rule-row>span{min-width:0;flex:1}
+.bt-rule-example{display:block;width:100%;max-width:324px;height:auto;margin:9px auto 2px;pointer-events:none;font-family:"Source Han Sans KR",sans-serif}
+.bt-rule-example .example-frame{fill:#202522;stroke:#424b43;stroke-width:1}
+.bt-rule-example .example-caption{fill:#c7d0c7;font-size:11px}
+.bt-rule-example .example-words{fill:#edf1e9;font-size:13px}
+.bt-rule-example .example-line{fill:#b6d99d}
+.bt-rule-example .example-arrow{fill:none;stroke:#9dbd89;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bt-rule-example .example-box{fill:#9dbd8910;stroke:#9dbd89;stroke-dasharray:3 3}
+.bt-rule-example .example-subtitle{fill:#28382b;stroke:#9dbd89}
+.bt-rule-example .example-subtitle.overlap{fill:#4b3430b3;stroke:#db9e89}
+.bt-rule-example .example-note{fill:#cbb886;font-size:10px}
+.bt-rules-panel fieldset{border:0;border-top:1px solid #484848;padding:6px 0;margin:8px 0}
+.bt-rules-panel legend{font-size:13px;color:#c4e6a6;padding:0 6px 0 0}
+.bt-rules-panel .bt-rule-row{display:flex;align-items:flex-start;justify-content:flex-start;gap:9px;margin:1px 0;padding:7px 5px;border-radius:3px;cursor:pointer}
+.bt-rules-panel .bt-rule-row:hover{background:#354554}
+.bt-rule-row input{flex:none;margin:3px 0 0;accent-color:#9cc980}
+.bt-rule-row strong{display:block;font-size:13px;font-weight:500}
+.bt-rule-row small{display:block;font-size:12px;line-height:1.5;color:#bbc0b9;margin-top:3px}
+.bt-rules-panel .bt-rule-priority{padding:7px;background:#222;border-left:2px solid #91adc6}
+.bt-rules-panel footer{display:block;border-top:1px solid #484848;padding:6px 0 0}
+.bt-rules-panel [hidden]{display:none!important}
+.bt-panel .bt-rules-settings{display:block;width:100%;text-align:left;margin-top:8px;border:1px solid #505050;background:#242424}
+.bt-panel .bt-rules-settings:hover{background:#465c72}
+
+/* The canvas, not an individual image, clips the subtitle layer. */
+#pageSpread>#sheet,#pageSpread>#secondSheet{overflow:visible}
+#boxes{pointer-events:none}#boxes .box{pointer-events:auto}
+#cardArrangement{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:2px 0 12px;padding:8px 0;border-top:1px solid #495147;font-size:13px}
+#cardArrangement strong{margin-left:8px;color:#b8d79f;font-weight:500}
+#cardArrangement[data-custom=true] strong{color:#d7b5eb}
+#cardArrangement button{font-size:12px;padding:4px 10px}
+#displayMenuGroup{border:0;margin:0;padding:0}
+#displayMenuGroup>summary{padding:6px 10px;cursor:pointer;list-style:none;font-size:14px}
+#displayMenuGroup>summary::after{content:'▸';float:right;margin-left:20px}
+#displayMenuGroup[open]>summary::after{content:'▾'}
+#displayMenuGroup>summary:hover{background:#465c72}
+#displayMenuGroup>div{border-left:1px solid #56616a;margin:2px 4px 6px 12px;padding:2px 4px}
+
+/* Card content visibility belongs with card settings, separate from image subtitle fields. */
+#bubbleToolsMenu #cardFieldSettings{border-bottom:1px solid #484848;margin:0 0 4px;padding-bottom:4px}
+#cardFieldSettings summary{cursor:pointer;padding:6px 12px;font-size:13px;border-radius:2px}
+#cardFieldSettings summary:hover,#cardFieldSettings label:hover{background:#465c72}
+#cardFieldSettings .field-toggles{display:block;margin:0}
+#cardFieldSettings label{display:flex;align-items:center;gap:8px;padding:5px 12px;font-size:13px;cursor:pointer;border-radius:2px}
+#cardFieldSettings input{margin:0;accent-color:#a5ce82}
+
+/* Both pages share one stacking context so every subtitle and outline paints above the box fills.
+   Containment keeps overflowing subtitles from expanding the image scroll area. */
+#pageSpread{contain:layout paint;overflow:clip;overflow-clip-margin:100vmax}
+
+/* Show the source pixels while sampling, without moving or resizing the page. */
+body.bt-page-color-picking #boxes,body.bt-page-color-picking #secondBoxes{visibility:hidden!important}
+
+body.bt-page-color-picking,body.bt-page-color-picking *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2232%22%20height%3D%2232%22%20viewBox%3D%220%200%2032%2032%22%3E%3Cg%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%2029l2-6%2013-13%204%204L9%2027zM17%209l5-5a4.2%204.2%200%200%201%206%206l-5%205zM16%208l9%209%22%20fill%3D%22white%22%20stroke%3D%22white%22%20stroke-width%3D%224%22%2F%3E%3Cg%20stroke%3D%22%23222%22%20stroke-width%3D%222%22%3E%3Cpath%20d%3D%22M3%2029l2-6%2013-13%204%204L9%2027z%22%20fill%3D%22white%22%2F%3E%3Cpath%20d%3D%22m17%209%205-5a4.2%204.2%200%200%201%206%206l-5%205z%22%20fill%3D%22%23222%22%2F%3E%3Cpath%20d%3D%22m16%208%209%209%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E") 3 29,crosshair!important;user-select:none!important}
+body.bt-page-color-picking #btHoverLayer,body.bt-page-color-picking #pointerMode,body.bt-page-color-picking #readerTooltip{visibility:hidden!important}
+body.bt-page-color-picking #cardPanel .card{border-color:#465347!important;background:rgba(64,76,66,.48)!important;box-shadow:none!important;outline:none!important}

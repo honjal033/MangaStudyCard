@@ -1,0 +1,24 @@
+<!-- fragment:batchDialog -->
+<dialog id="batchDialog"><h3 id="batchHeading">작업 결과</h3><p id="batchSelection"></p>
+<p id="batchMessage" role="status"></p><progress id="batchProgress" style="width:100%"></progress><div id="batchErrors" style="white-space:pre-wrap;max-height:30vh;overflow:auto"></div><p id="batchRunningHelp">작업 취소는 남은 작업을 멈춥니다. 창만 닫으면 작업은 계속됩니다.</p><button id="batchReview" hidden>기존·새 번역 비교</button><button id="batchStop">작업 취소</button><button id="batchClose">닫기</button></dialog>
+<!-- /fragment:batchDialog -->
+<!-- fragment:aiSizeDialog -->
+<dialog id="aiSizeDialog" class="work-dialog" aria-labelledby="aiSizeTitle">
+ <form id="aiSizeForm">
+  <div class="ai-heading"><h3 id="aiSizeTitle">자막 크기 설정</h3><button type="button" id="aiSizeClose" aria-label="닫기">×</button></div>
+  <p class="api-note">AI 번역을 적용할 때 박스를 넘치면 기본 크기에서 최소 크기까지 줄입니다. 직접 지정한 카드 크기는 유지합니다.</p>
+  <fieldset id="aiSizeControls">
+   <label for="aiSubtitleFont">글꼴</label>
+   <select id="aiSubtitleFont"></select>
+   <label id="aiBaseLabel" for="aiBaseSize">기본 글자 크기</label>
+   <input type="range" id="aiBaseBar" aria-labelledby="aiBaseLabel" min="8" max="96">
+   <input type="number" id="aiBaseSize" min="8" max="96" required>
+   <label id="aiMinLabel" for="aiMinSize">최소 글자 크기</label>
+   <input type="range" id="aiMinBar" aria-labelledby="aiMinLabel" min="8" max="96">
+   <input type="number" id="aiMinSize" min="8" max="96" required>
+  </fieldset>
+  <p id="aiSizeMessage" role="status"></p>
+  <div class="work-actions"><button type="submit" id="aiSizeSave">저장</button><button type="button" id="aiSizeCancel">취소</button></div>
+ </form>
+</dialog>
+<!-- /fragment:aiSizeDialog -->

@@ -1,0 +1,7 @@
+# Validated local GPU OCR environment
+--extra-index-url https://download.pytorch.org/whl/cu128
+mokuro==0.2.5
+manga-ocr==0.1.16
+torch==2.7.1+cu128
+torchvision==0.22.1+cu128
+transformers==5.23.0

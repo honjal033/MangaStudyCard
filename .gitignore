@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.mscd
+*.sqlite*
+*.dpapi
+*.log
+.env*
+/.codex/
+/OCR/
+/Adapters/
+/corrections/
+/study_card/
+/Runtime/*
+!/Runtime/reader.py
+*.exe
+*.dll
+*.lnk

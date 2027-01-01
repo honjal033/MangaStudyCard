@@ -1,0 +1,23 @@
+<!-- fragment:libraryDialog -->
+<section id="libraryDialog" hidden>
+  <div class="library-heading"><h2>만화 목록</h2><div><button id="libraryFolderSettings">폴더 설정</button> <button id="refreshLibrary">새로고침</button></div></div>
+  <nav class="library-nav" aria-label="만화 목록"><button id="libraryFolders" aria-pressed="true">폴더</button><button id="libraryFavorites" aria-pressed="false">즐겨찾기</button><button id="libraryBookmarks">책갈피</button></nav>
+  <section id="recentReading" aria-labelledby="recentReadingTitle" hidden>
+    <h3 id="recentReadingTitle">최근 읽은 작품</h3>
+    <ol id="recentReadingList"></ol>
+    <p id="recentReadingEmpty" hidden>아직 읽은 작품이 없습니다.</p>
+  </section>
+  <button id="batchResume" hidden>작업 진행 상황</button>
+  <p id="libraryImportStatus" role="status"></p><div id="libraryList"></div>
+  <div id="libraryMenu" hidden><button id="toggleFavorite">즐겨찾기에 추가</button><button id="batchTranslate">번역</button><button id="libraryText">텍스트 내보내기</button><button id="renameLibraryBook">작품 정보 수정</button></div>
+  <button id="closeLibrary" hidden>읽던 책으로 돌아가기</button>
+</section>
+<!-- /fragment:libraryDialog -->
+
+<!-- fragment:renameDialog -->
+<dialog id="renameDialog"><form id="renameForm"><h3>작품명·권수 변경</h3><label>작품명<input name="series" required maxlength="200" style="display:block;width:100%;margin:8px 0 16px;padding:8px"></label><label>권수<input name="volume" maxlength="80" placeholder="예: 1권" style="display:block;width:100%;margin:8px 0 16px;padding:8px"></label><fieldset id="authorFields"><legend>원작자</legend><label>일본어 <input name="author_ja" maxlength="200"></label><label>영어 <input name="author_en" maxlength="200"></label><label>한국어 <input name="author_ko" maxlength="200"></label></fieldset><label>원본 파일 또는 폴더 경로<input name="source" style="display:block;width:100%;margin:8px 0 16px;padding:8px"><button type="button" id="findSourceFolder">폴더 찾아보기</button></label><p id="renameError" role="status"></p><div class="dialog-actions"><button id="saveRename">확인</button><button type="button" id="cancelRename">취소</button></div></form></dialog>
+<!-- /fragment:renameDialog -->
+
+<!-- fragment:mangaFoldersDialog -->
+<dialog id="mangaFoldersDialog"><h3>동기화 폴더 설정</h3><p>만화 목록에서 탐색할 폴더를 선택하세요.</p><div id="mangaFoldersList"></div><button id="addMangaFolder">폴더 추가</button><p id="mangaFoldersStatus" role="status"></p><div class="dialog-actions"><button id="saveMangaFolders">확인</button><button id="closeMangaFolders">취소</button></div></dialog>
+<!-- /fragment:mangaFoldersDialog -->

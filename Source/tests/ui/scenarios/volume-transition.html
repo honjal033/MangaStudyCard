@@ -1,0 +1,128 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
+async function until(check){for(let i=0;i<60&&!check();i++)await wait(20);assert(check(),'timed out waiting for state');}
+(async()=>{
+ await wait(100);const app=ReaderApp,dialog=el('volumeTransition'),originalFetch=window.fetch;
+ const rows=[{book:'v10',volume:'10권'},{book:'v2',volume:'2권'},{book:'v1',volume:'1권'}];
+ const make=id=>({book:id,title:id,series:'Test',volume:id,refs:['1.svg','2.svg','3.svg','4.svg','5.svg'],page:4,view:{spreadView:true,reverseSpread:true,pairOffset:1},cards:{0:[],1:[],2:[],3:[],4:[]}});
+ const savedVolumes=new Map();
+ let failLoad=false,delayList=null,repair=false,layout=null;
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options?.body||'{}');
+  if(url==='/volume-list'){requests.push({route:'volume-list',args});if(delayList)await delayList;return new Response(JSON.stringify(rows));}
+  if(url==='/open'&&args.source==='folder10'){
+   requests.push({route:'open',args});
+   return Response.json(repair?{alignment_book:'v10'}:{...make('v10'),page:0});
+  }
+  if(url==='/subtitle-page-layout'&&args.book==='v10'){
+   if(args.layout){layout=args.layout;repair=false;return Response.json(true);}
+   return Response.json({refs:make('v10').refs,sources:['1.svg','3.svg','4.svg','5.svg'],captions:{1:['third']},occupied:[1],revision:'draft'});
+  }
+  if(url==='/load'){
+   requests.push({route:'load',args});
+   const saved=savedVolumes.get(args.book),page=args.volume_boundary&&args.volume_direction<0?3:0;
+   return failLoad?new Response('fixture unavailable',{status:400}):new Response(JSON.stringify({...make(args.book),page,...saved}));
+  }
+  return originalFetch(url,options);
+ };
+ const single={spreadView:false,reverseSpread:true,pairOffset:1};
+ async function display(id,page,view=single){volumeListBook=null;book={...make(id),page,view};show();await updateVolumeButtons(id);await pending;await el('pic').decode();zoom='fit';size();await wait(20);}
+ const mouseButton=(button,type='auxclick',target=el('canvas'))=>!target.dispatchEvent(new MouseEvent(type,{button,bubbles:true,cancelable:true}));
+ const confirm=()=>el(book.page===0?'volumeTransitionPrev':'volumeTransitionNext').click();
+ const cancel=async()=>{dialog.querySelector('[value="cancel"]').click();await wait(25);};
+ const loads=()=>requests.filter(r=>r.route==='load').length;
+ await display('v2',0);assert(!el('prev').disabled,'previous button remains enabled at first page with a previous volume');
+ el('prev').click();await until(()=>dialog.open);assert(el('volumeTransitionTitle').textContent==='권 이동'&&el('volumeTransitionPrev').title.includes('1권')&&el('volumeTransitionNext').title.includes('10권')&&book.book==='v2','previous confirmation identifies naturally sorted neighbor');
+ const prevIcon=el('volumeTransitionPrev'),nextIcon=el('volumeTransitionNext'),closeIcon=el('volumeTransitionClose');
+ assert(prevIcon.querySelector('svg')&&nextIcon.querySelector('svg')&&!prevIcon.textContent&&!nextIcon.textContent,'volume actions use icons without text');
+ const pr=prevIcon.getBoundingClientRect(),nr=nextIcon.getBoundingClientRect(),cr=closeIcon.getBoundingClientRect(),dr=dialog.getBoundingClientRect();
+ assert(Math.abs(pr.top-nr.top)<3&&pr.left<nr.left&&cr.top<pr.top&&cr.left>dr.left+dr.width/2,'previous/next in one row and close at top right');
+ const before=loads();await cancel();assert(book.book==='v2'&&book.page===0&&loads()===before,'cancel never loads another volume');
+ el('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-120,bubbles:true,cancelable:true}));await until(()=>dialog.open);
+ confirm();await until(()=>book.book==='v1');await pending;assert(book.page===3&&hasSecondPage(),'previous boundary opens last spread');
+ el('next').click();await until(()=>dialog.open);assert(el('volumeTransitionNext').title.includes('2권'),'last visible spread triggers next confirmation');
+ let release;app.session.pending=new Promise(r=>release=r);const beforeWait=loads();confirm();await wait(25);assert(loads()===beforeWait,'transition waits for pending saves');release();await until(()=>book.book==='v2');await pending;
+ assert(book.page===0,'next boundary without a record opens first page');
+ // The server resolves bookmarks/recent history. Do not overwrite its page or viewing snapshot.
+ savedVolumes.set('v1',{page:1,view:{spreadView:false,reverseSpread:false,pairOffset:0}});
+ await display('v2',0);el('prev').click();await until(()=>dialog.open);confirm();await until(()=>book.book==='v1');await pending;
+ assert(book.page===1&&!hasSecondPage()&&!app.viewer.currentView().reverseSpread,'previous boundary restores saved location and view instead of last spread');
+ savedVolumes.set('v2',{page:2,view:{spreadView:true,reverseSpread:false,pairOffset:0}});
+ await display('v1',4);el('next').click();await until(()=>dialog.open);confirm();await until(()=>book.book==='v2');await pending;
+ assert(book.page===2&&hasSecondPage()&&app.viewer.currentView().pairOffset===0&&!app.viewer.currentView().reverseSpread,'next boundary restores saved location and pairing instead of cover');
+ let request=requests.filter(r=>r.route==='load').at(-1);assert(request.args.volume_direction===1&&request.args.volume_boundary===true,'boundary load provides direction and fallback mode');
+ el('prevVolume').click();await until(()=>book.book==='v1');await pending;
+ request=requests.filter(r=>r.route==='load').at(-1);assert(book.page===1&&request.args.volume_direction===-1&&request.args.volume_boundary===false&&!dialog.open,'direct volume button also restores saved position');
+ savedVolumes.clear();
+ await display('v2',2);el('next').click();assert(book.page===3&&!dialog.open,'normal next page stays in volume');el('prev').click();assert(book.page===2&&!dialog.open,'normal previous page stays in volume');
+ assert(mouseButton(4,'mouseup')&&book.page===2,'side button release suppresses browser history without turning');
+ assert(mouseButton(4),'forward side button suppresses default action');await until(()=>book.page===3);
+ assert(mouseButton(3,'auxclick',el('prev')),'back side button works over reader controls');await until(()=>book.page===2);
+ el('libraryDialog').hidden=false;
+ mouseButton(4,'auxclick',el('libraryDialog'));await wait(0);assert(book.page===2,'side button leaves reader page in place while the library is open');
+ el('libraryDialog').hidden=true;
+ await display('v2',1,make('v2').view);
+ mouseButton(4);await until(()=>book.page===3&&hasSecondPage());
+ mouseButton(3);await until(()=>book.page===1&&hasSecondPage());
+ mouseButton(3);await until(()=>book.page===0);
+ mouseButton(3);await until(()=>dialog.open);
+ assert(mouseButton(4,'auxclick',dialog)&&book.page===0,'side buttons respect the open volume chooser');await cancel();
+ await display('v2',4);for(let i=0;i<4;i++)app.viewer.advancePages(1);await until(()=>dialog.open);assert(el('volumeTransitionNext').title.includes('10권'),'next volume uses natural order');await cancel();
+ // Enlarged images scroll until the corresponding image edge is reached.
+ await display('v2',0);zoom=2;size();await wait(20);el('canvas').scrollTop=100;
+ el('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-20,bubbles:true,cancelable:true}));await wait(25);assert(!dialog.open,'scrolling inside enlarged image does not prompt');
+ el('canvas').scrollTop=0;el('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:-120,bubbles:true,cancelable:true}));await until(()=>dialog.open);await cancel();
+ await display('v1',0);app.viewer.advancePages(-1);await until(()=>dialog.open);assert(prevIcon.hidden&&!nextIcon.hidden,'first volume hides unavailable previous and offers next');await cancel();
+ await display('v10',4);app.viewer.advancePages(1);await until(()=>dialog.open);assert(nextIcon.hidden&&!prevIcon.hidden,'last volume hides unavailable next and offers previous');await cancel();
+ // Both boundaries share the chooser, so either available direction can be selected.
+ await display('v2',0);app.viewer.advancePages(-1);await until(()=>dialog.open);nextIcon.click();await until(()=>book.book==='v10');await pending;assert(book.page===0,'can choose next volume at first-page boundary');
+ await display('v2',4);app.viewer.advancePages(1);await until(()=>dialog.open);prevIcon.click();await until(()=>book.book==='v1');await pending;assert(book.page===3,'can choose previous volume at last-page boundary');
+ const allRows=rows.splice(0,rows.length,{book:'v2',volume:'2권'});await display('v2',0);app.viewer.advancePages(-1);await wait(25);assert(!dialog.open&&el('prev').disabled,'no chooser without either neighbor');rows.splice(0,rows.length,...allRows);
+
+ await display('v2',4);failLoad=true;el('next').click();await until(()=>dialog.open);confirm();await until(()=>el('status').textContent.includes('fixture unavailable'));assert(book.book==='v2'&&book.page===4,'failed load preserves current book and page');failLoad=false;
+ const nextFolder=rows.find(row=>row.book==='v10'),editor=el('pageAlignmentDialog');
+ nextFolder.source='folder10';repair=true;
+ await display('v2',4);el('next').click();await until(()=>dialog.open);confirm();await until(()=>editor.open&&!el('alignmentControls').disabled);
+ assert(book.book==='v2'&&book.page===4&&el('alignmentInfo').textContent.includes('2쪽부터'),'repair identifies the first changed page without leaving the current volume');
+ el('alignmentClose').click();await wait(20);
+ assert(!layout&&book.book==='v2'&&book.page===4,'cancel keeps current volume and does not save');
+ el('next').click();await until(()=>dialog.open);confirm();await until(()=>editor.open&&!el('alignmentControls').disabled);
+ el('alignmentMatch').click();assert(el('alignmentCaptions').textContent===''&&!el('alignmentSave').disabled,'filename matching inserts empty slots');
+ el('alignmentSave').click();await until(()=>!editor.open&&book.book==='v10');await pending;
+ const transitions=requests.filter(r=>r.route==='open'&&r.args.source==='folder10');
+ assert(JSON.stringify(layout)==='[0,null,1,2,3]'&&transitions.length===3&&transitions.every(r=>r.args.offer_alignment&&r.args.volume_direction===1&&r.args.volume_boundary),'saving resumes the same next-folder transition');
+ delete nextFolder.source;
+ // An outstanding catalog request cannot move a book selected afterwards.
+ let releaseList;delayList=new Promise(r=>releaseList=r);volumeListBook=null;book={...make('v2'),page:4,view:single};show();app.viewer.advancePages(1);app.viewer.advancePages(1);
+ const abandoned=book;book={...make('v1'),page:0,view:single};show();delayList=null;releaseList();await wait(60);await pending;assert(book!==abandoned&&!dialog.open&&book.book==='v1','stale boundary request ignored after switching books');
+
+ await display('v2',2);
+ const updates=new BroadcastChannel('msc-shortcuts'),shortcutDialog=el('shortcutDialog');
+ const keys=id=>JSON.parse(el(id).dataset.tooltipKeys);
+ fixtureUI.shortcut_bindings={next:['J'],prev:['K']};updates.postMessage('changed');
+ await until(()=>keys('next').includes('J'));
+ assert(keys('next').includes('MouseForward')&&keys('prev').includes('MouseBack'),'keyboard-only settings retain mouse defaults');
+ await ReaderShortcuts.open();
+ const row=label=>[...el('shortcutRows').querySelectorAll('.shortcut-row')].find(r=>r.firstElementChild.textContent===label);
+ const assign=(label,button,name)=>{
+  [...row(label).children].find(node=>node.textContent==='지정').click();
+  mouseButton(button,'mouseup',el('shortcutCapture'));
+  assert(mouseButton(button,'auxclick',el('shortcutCapture'))&&el('shortcutCapture').value===name&&!el('shortcutReplace').hidden,'mouse button capture identifies the existing assignment');
+  el('shortcutReplace').click();
+ };
+ assign('다음 페이지',3,'마우스 뒤로');assign('이전 페이지',4,'마우스 앞으로');
+ assert(book.page===2&&shortcutDialog.open,'capture never turns a page');
+ el('shortcutSave').click();await until(()=>!shortcutDialog.open);
+ assert(fixtureUI.shortcut_bindings.next.join()==='J'&&fixtureUI.shortcut_bindings.prev.join()==='K','mouse remap preserves custom keyboard keys');
+ mouseButton(3);await until(()=>book.page===3);mouseButton(4);await until(()=>book.page===2);
+ const readCount=requests.length;updates.postMessage('changed');
+ await until(()=>requests.slice(readCount).some(r=>r.route==='ui-settings'));await wait(20);
+ await ReaderShortcuts.open();
+ assert(row('다음 페이지').querySelector('[aria-label="마우스 뒤로"]')&&row('이전 페이지').querySelector('[aria-label="마우스 앞으로"]'),'swapped mouse buttons survive reloading settings');
+ row('다음 페이지').querySelector('[aria-label="마우스 뒤로"]').click();el('shortcutSave').click();await until(()=>!shortcutDialog.open);
+ mouseButton(3);await wait(0);assert(book.page===2,'removing a mouse binding disables it');
+ await ReaderShortcuts.open();el('shortcutDefaults').click();el('shortcutSave').click();await until(()=>!shortcutDialog.open);
+ mouseButton(4);await until(()=>book.page===3);mouseButton(3);await until(()=>book.page===2);updates.close();
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: page and volume controls, mouse shortcut capture/swap/reload/removal/reset, spread ends, natural volume order, unified icon chooser, saved positions, save wait, enlarged scroll edge, absent neighbors, load failure and stale requests</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');});
+</script>

@@ -1,0 +1,34 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame);
+const assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();assert(!testErrors.length,testErrors.join('; '));
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg'],page:0,view:{},cards:{0:[{id:'a',original:'source a',translation:'높은 놈은 대개 높은 곳에 있는 법이지.',bbox:[150,200,240,240],iw:1000,ih:1400}]}};
+ show();await el('pic').decode();size();await document.fonts.ready;await BoxTranslations.reload();await frame();await frame();
+ const balloon=()=>document.querySelector('.box[data-card="a"] .box-translation-text');
+ const point=node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getBoundingClientRect();return {clientX:r.left+r.width/2,clientY:r.top+r.height/2};};
+ const hover=async node=>{node.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));await wait(430);};
+ const out=node=>node.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.body}));
+ ReaderUndo.update(2,5,0);await hover(el('undoEdit'));
+ assert(el('readerTooltip').querySelectorAll('.tooltip-mouse-action').length===2,'undo left and right mouse icons');
+ assert(!el('readerTooltip').querySelector('.tooltip-keyboard')&&el('readerTooltip').querySelector('kbd'),'keycaps without leading keyboard icon');out(el('undoEdit'));
+ el('hideTooltipKeys').checked=true;await el('hideTooltipKeys').onchange();await hover(el('undoEdit'));assert(!el('readerTooltip').querySelector('.tooltip-shortcuts')&&el('readerTooltip').querySelector('.tooltip-description'),'hide only keycaps');out(el('undoEdit'));
+ el('hideTooltipKeys').checked=false;await el('hideTooltipKeys').onchange();el('hideTooltipDescription').checked=true;await el('hideTooltipDescription').onchange();await hover(el('undoEdit'));assert(!el('readerTooltip').querySelector('.tooltip-description')&&!el('readerTooltip').querySelector('.tooltip-mouse-actions')&&el('readerTooltip').querySelector('kbd'),'hide descriptions independently');out(el('undoEdit'));
+ el('hideTooltipKeys').checked=true;await el('hideTooltipKeys').onchange();await hover(el('undoEdit'));assert(el('readerTooltip').hidden,'no empty tooltip');out(el('undoEdit'));
+ el('hideTooltipKeys').checked=false;await el('hideTooltipKeys').onchange();el('hideTooltipDescription').checked=false;await el('hideTooltipDescription').onchange();
+ select(null,false);balloon().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,...point(balloon())}));await el('boxTranslationToggle').onclick();await BoxTranslations.flush();await frame();await frame();assert(!balloon(),'balloon hidden');
+ const box=document.querySelector('.box[data-card="a"]'),r=box.getBoundingClientRect();box.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+4,clientY:r.top+4}));
+ assert(el('boxContext').dataset.scope==='box'&&el('boxTranslationToggle').getClientRects().length&&el('boxTranslationToggle').getAttribute('aria-label')==='자막 표시','remaining box offers restore eye');
+ await el('boxTranslationToggle').onclick();await BoxTranslations.flush();await frame();await frame();assert(balloon(),'box eye restores balloon');
+ select(null,false);balloon().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,...point(balloon())}));assert(!el('btInlineEdit')&&el('btBalloonEdit').getClientRects().length,'unified edit action visible');
+ const original=book.cards[0][0].translation;
+ await el('btBalloonEdit').onclick();const t=balloon(),inlineRect=t.getBoundingClientRect();t.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,button:0,pointerId:91,clientX:inlineRect.left+inlineRect.width/2,clientY:inlineRect.top+inlineRect.height/2}));window.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,button:0,pointerId:91,clientX:inlineRect.left+inlineRect.width/2,clientY:inlineRect.top+inlineRect.height/2}));await wait(40);const input=el('btInlineText');assert(input&&document.activeElement===input&&el('btBalloonEditor').open,'in-place caret alongside nonmodal properties window');
+ input.setSelectionRange(1,1);input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await BoxTranslations.flush();await frame();
+ assert(fixtureState.card_styles.a.manual_layout.text.startsWith('높\n은'),'Enter inserts at arbitrary caret and autosaves');
+ input.dispatchEvent(new KeyboardEvent('keydown',{key:'Backspace',bubbles:true,cancelable:true}));await BoxTranslations.flush();assert(!fixtureState.card_styles.a.manual_layout.text.startsWith('높\n은'),'Backspace joins split word');
+ input.setSelectionRange(0,1);const remove=new KeyboardEvent('keydown',{key:'Delete',bubbles:true,cancelable:true});input.dispatchEvent(remove);assert(!remove.defaultPrevented,'character deletion is available to the native text editor');
+ input.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await BoxTranslations.flush();await frame();await frame();assert(!el('btInlineText')&&balloon().textContent===fixtureState.card_styles.a.manual_layout.text,'exit retains manual layout');
+ await BoxTranslations.reload();await frame();await frame();assert(balloon().textContent===fixtureState.card_styles.a.manual_layout.text&&book.cards[0][0].translation===original,'reload preserves layout and card text');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: mouse hints, independent persisted tooltip toggles, remaining-box restore eye and inline caret Enter/Backspace/autosave/reload</pre>';
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

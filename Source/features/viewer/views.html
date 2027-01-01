@@ -1,0 +1,33 @@
+<!-- fragment:spreadOptions -->
+<dialog id="spreadOptions" aria-labelledby="spreadSettingsTitle">
+<div class="spread-heading"><h3 id="spreadSettingsTitle">페이지 보기 설정</h3><button id="spreadCloseX" type="button" aria-label="저장하고 닫기" title="확인과 동일하게 저장하고 닫습니다">×</button></div>
+<div class="spread-body"><h4>표시할 페이지</h4><div class="spread-choices spread-modes">
+<button type="button" data-page-view="single" aria-pressed="false" title="한 페이지씩 보기"><span class="spread-mini" aria-hidden="true"><i>1</i></span><span>1페이지</span></button>
+<button type="button" data-page-view="spread" aria-pressed="false" title="처음부터 두 페이지씩 보기 · 1–2 / 3–4 / 5–6…"><span class="spread-mini" aria-hidden="true"><i>1</i><i>2</i></span><span>2페이지</span></button>
+<button type="button" data-page-view="spread-cover" aria-pressed="true" title="첫 장은 단독, 이후 두 페이지씩 보기 · 1 / 2–3 / 4–5…" aria-label="첫 장 단독 후 2페이지 보기"><span class="spread-cover-icon" aria-hidden="true"><i class="spread-cover-first">1</i><span><i>2</i><i>3</i></span></span><span>첫 장 단독</span></button>
+</div>
+<section id="spreadDirectionGroup"><h4>읽기 방향</h4><div class="spread-choices">
+<button type="button" data-direction="forward" aria-pressed="false" title="앞 페이지는 왼쪽, 다음 페이지는 오른쪽"><span class="spread-mini" aria-hidden="true"><i>1</i><i>2</i></span><span>왼쪽부터 →</span></button>
+<button type="button" data-direction="reverse" aria-pressed="true" title="앞 페이지는 오른쪽, 다음 페이지는 왼쪽"><span class="spread-mini" aria-hidden="true"><i>2</i><i>1</i></span><span>← 오른쪽부터</span></button></div></section>
+<div id="spreadPreview" aria-label="현재 페이지 배열 미리보기"></div><p id="spreadPreviewCaption" aria-live="polite"></p>
+<section id="spreadPairGroup"><hr id="pairDivider"><h4>페이지 짝 조정</h4><p id="spreadPairDescription"></p><div class="spread-pair-controls"><button type="button" id="pairMinus" title="표시 묶음을 한 페이지 앞으로 이동">−1 페이지</button><button type="button" id="pairPlus" title="표시 묶음을 한 페이지 뒤로 이동">+1 페이지</button></div></section>
+<h4>화면 크기</h4><button type="button" id="fit" title="현재 페이지 전체가 화면에 보이도록 확대 비율을 맞춥니다">화면 맞춤</button>
+</div><div class="spread-footer"><small>확인·×: 저장하고 닫기 · 취소: 변경 전으로 되돌리기<br>최근 5작품과 책갈피에 보기 설정을 기억합니다.</small><div class="dialog-actions"><button id="spreadConfirm" type="button">확인</button><button id="spreadClose" type="button">취소</button></div></div>
+</dialog>
+<!-- /fragment:spreadOptions -->
+
+<!-- fragment:pageDialog -->
+<dialog id="pageDialog" style="width:min(680px,94vw)"><h3>전체 페이지</h3><input id="pageSearch" type="search" aria-label="페이지 파일명 검색" placeholder="파일명 검색" style="width:100%;padding:8px;margin-bottom:12px"><div id="pageList" style="height:55vh;overflow:auto"></div><button id="closePages">닫기</button></dialog>
+<!-- /fragment:pageDialog -->
+
+<!-- fragment:bookmarksDialog -->
+<dialog id="bookmarksDialog"><h3>책갈피 목록</h3><button id="newBookmark">책갈피 추가</button><form id="bookmarkForm" hidden><label>작품 <select id="bookmarkBook" required></select></label> <label>페이지 <input id="bookmarkNumber" type="number" min="1" required style="width:6em"></label> <button>확인</button></form><div id="bookmarkRows" style="max-height:60vh;overflow:auto"></div><button id="closeBookmarks">닫기</button></dialog>
+<!-- /fragment:bookmarksDialog -->
+
+<!-- fragment:volumeTransition -->
+<dialog id="volumeTransition" class="work-dialog" aria-labelledby="volumeTransitionTitle"><form method="dialog">
+<button id="volumeTransitionClose" type="submit" value="cancel" aria-label="닫기" title="현재 권에서 계속 보기">×</button>
+<h3 id="volumeTransitionTitle">권 이동</h3><p id="volumeTransitionMessage">이동할 권을 선택하세요.</p>
+<div class="volume-transition-actions"><button id="volumeTransitionPrev" type="submit" value="previous" aria-label="이전 권"></button><button id="volumeTransitionNext" type="submit" value="next" aria-label="다음 권"></button></div>
+</form></dialog>
+<!-- /fragment:volumeTransition -->

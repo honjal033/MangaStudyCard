@@ -1,0 +1,19 @@
+<!-- fragment:toolsDialog -->
+<dialog id="toolsDialog" aria-label="설정">
+<button id="shortcutHelp">단축키 설정</button><hr><details id="displayMenuGroup"><summary>화면·도움말 표시</summary><div><label><input type="checkbox" id="hideTooltipDescription">도움말 설명 숨기기</label><label><input type="checkbox" id="hideTooltipKeys">단축키 표시 숨기기</label><hr><label><input type="checkbox" id="showHeader" checked>상단 도구줄 표시</label><label><input type="checkbox" id="showFooter" checked>하단 표시줄 표시</label></div></details><hr>
+<button id="openRecovery">자막 복구 설정</button><button id="openUsage">AI 사용량·비용</button><hr>
+<button id="openDiagnosticLogs">로그 폴더 열기</button><button id="exportDiagnosticLogs" title="오류 로그와 실행 환경을 ZIP으로 모아 저장합니다">진단 로그 ZIP 만들기</button>
+</dialog>
+<!-- /fragment:toolsDialog -->
+
+<!-- fragment:shortcutDialog -->
+<dialog id="shortcutDialog" aria-label="단축키 설정">
+<h3>단축키 설정</h3><p class="shortcut-help">지정을 누르고 키 또는 마우스 뒤로·앞으로 버튼을 누르세요. ×를 누르면 해당 단축키를 해제합니다.</p>
+<input id="shortcutSearch" type="search" aria-label="단축키 검색" placeholder="기능 또는 단축키 검색">
+<div id="shortcutRows"></div>
+<section id="shortcutCaptureArea" hidden><label id="shortcutCaptureLabel" for="shortcutCapture"></label><input id="shortcutCapture" readonly aria-label="지정할 단축키 입력"><button id="shortcutReplace" hidden>기존 지정에서 옮기기</button><button id="shortcutCaptureCancel">지정 취소</button></section>
+<p id="shortcutStatus" role="status"></p>
+<details class="shortcut-help"><summary>마우스·편집 조작 안내</summary><p>휠: 페이지 이동, 확대 상태에서는 스크롤 · <kbd>Ctrl</kbd> + 휠: 확대/축소 · 가운데 버튼: 전체 화면 · <kbd>Ctrl</kbd> + 가운데 버튼: 원본 크기<br>카드·자막·박스 <kbd>Ctrl</kbd> + 클릭: 개별 추가/해제 · <kbd>Shift</kbd> + 클릭: A~B 범위 선택<br>화면 드래그: 자막 우선 선택, 자막이 없으면 박스 선택 · 박스가 없는 확대 화면은 드래그로 이동<br>카드 편집 <kbd>Enter</kbd>: 저장·닫기(주석 제외) · 영역 조정 <kbd>Enter</kbd>: 완료 · 열린 창이나 조정 모드에서 <kbd>Esc</kbd>: 닫기/취소<br><kbd>Delete</kbd> / <kbd>Backspace</kbd>: 선택 카드 삭제 · <kbd>Ctrl</kbd> + <kbd>Z</kbd>: 편집 되돌리기<br>선택 카드 삭제는 원본 이미지 파일을 삭제하지 않습니다.</p></details>
+<div class="dialog-actions"><button id="shortcutSave">확인</button><button id="shortcutDefaults">전체 기본값 복원</button><button id="closeShortcuts">취소</button></div>
+</dialog>
+<!-- /fragment:shortcutDialog -->

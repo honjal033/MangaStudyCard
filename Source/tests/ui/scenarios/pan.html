@@ -1,0 +1,50 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const card=(id,x,y)=>({id,original:'source',translation:'화면 이동 확인',bbox:[x,y,160,110],iw:1000,ih:1400});
+ book={book:'fixture',title:'Test',refs:['1.svg','2.svg'],page:0,view:{spreadView:false},cards:{0:[card('a',130,120),card('b',400,450)],1:[card('c',130,120)]}};
+ show();await el('pic').decode();zoom=2;size();await BoxTranslations.reload();await frame();await frame();
+ const canvas=el('canvas');
+ const evt=(type,target,x,y,extra={})=>target.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,button:0,pointerId:71,clientX:x,clientY:y,...extra}));
+ const down=(target,x,y,extra={})=>evt('pointerdown',target,x,y,extra),move=(x,y,extra={})=>evt('pointermove',window,x,y,extra),up=(x,y,extra={})=>evt('pointerup',window,x,y,extra);
+ const center=node=>{const r=node.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2};};
+ select('a',false);canvas.scrollLeft=120;canvas.scrollTop=180;await frame();
+ const original=JSON.stringify(book.cards),oldSelection=[...selectedCards].join(',');
+ down(document.elementFromPoint(650,500),650,500);move(570,440);await frame();
+ assert(canvas.classList.contains('panning')&&!ReaderMarquee.active,'zoom with cards pans instead of marquee');
+ assert(canvas.scrollLeft===200&&canvas.scrollTop===240,'plain left drag moves both image axes');
+ up(570,440);canvas.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0,clientX:570,clientY:440}));await wait(10);
+ assert(!canvas.classList.contains('panning')&&!suppressPanClick&&[...selectedCards].join(',')===oldSelection&&JSON.stringify(book.cards)===original,'pan does not edit/select/deselect cards and releases mode');
+ canvas.scrollLeft=0;canvas.scrollTop=0;await frame();
+ const text=document.querySelector('.box[data-card="a"] .box-translation-text'),point=center(text);
+ down(text,point.x,point.y);move(point.x-35,point.y-45);await frame();
+ assert(canvas.scrollLeft===0&&canvas.scrollTop===0&&!canvas.classList.contains('panning')&&ReaderMarquee.active,'subtitle drag selects without panning');
+ evt('pointercancel',window,point.x-35,point.y-45);await wait(10);
+ select(null,false);down(text,point.x,point.y);up(point.x,point.y);text.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0,clientX:point.x,clientY:point.y}));await wait(10);
+ assert(active==='a'&&selectedCards.has('a')&&document.querySelector('.card[data-card="a"]').classList.contains('active'),'subtitle click activates linked card');
+ select(null,false);const box=document.querySelector('.box[data-card="a"]'),clickPoint=center(box),beforeClick=[canvas.scrollLeft,canvas.scrollTop];
+ down(box,clickPoint.x,clickPoint.y);up(clickPoint.x,clickPoint.y);box.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0,clientX:clickPoint.x,clientY:clickPoint.y}));await wait(10);
+ assert(selectedCards.has('a')&&canvas.scrollLeft===beforeClick[0]&&canvas.scrollTop===beforeClick[1],'simple click still selects linked card without moving view');
+ down(box,clickPoint.x,clickPoint.y);move(clickPoint.x+30,clickPoint.y+20);await frame();assert(!canvas.classList.contains('panning')&&canvas.scrollLeft===beforeClick[0]&&canvas.scrollTop===beforeClick[1],'box drag never pans');evt('pointercancel',window,clickPoint.x+30,clickPoint.y+20);await wait(10);
+ select(null,false);document.querySelector('.card[data-card="a"] .card-content').click();assert(active==='a'&&selectedCards.has('a'),'card panel click activates that card');
+ for(const modifier of [{ctrlKey:true},{shiftKey:true}]){
+  down(canvas,500,350,modifier);move(600,450,modifier);await frame();
+  assert(ReaderMarquee.active&&!canvas.classList.contains('panning'),'modifier retains range selection');evt('pointercancel',window,600,450,modifier);await wait(10);
+ }
+ zoom='fit';size();await frame();await frame();canvas.scrollTop=canvas.scrollLeft=0;
+ down(canvas,500,350);move(600,450);await frame();assert(ReaderMarquee.active&&!canvas.classList.contains('panning'),'fit view keeps ordinary range selection');evt('pointercancel',window,600,450);await wait(10);
+ zoom=2;size();await frame();await frame();
+ await BoxTranslations.startEdit(['a']);down(canvas,600,450);move(680,520);up(680,520);await wait(10);
+ assert(BoxTranslations.editing&&!canvas.classList.contains('panning'),'subtitle edit owns its drag gesture');BoxTranslations.endEdit();await wait(20);
+ canvas.scrollTop=canvas.scrollLeft=100;
+ down(canvas,650,500);move(600,450);window.dispatchEvent(new Event('blur'));assert(!canvas.classList.contains('panning'),'window blur releases panning');await wait(10);
+ down(canvas,650,500);move(600,450);evt('lostpointercapture',canvas,600,450);assert(!canvas.classList.contains('panning'),'lost capture releases panning');await wait(10);
+ down(canvas,650,500);move(600,450);evt('pointercancel',window,600,450);assert(!canvas.classList.contains('panning'),'pointer cancellation releases panning');await wait(10);
+ spreadView=true;pairOffset=0;show();await el('secondPage').decode();zoom=1;size();await frame();await frame();canvas.scrollLeft=600;canvas.scrollTop=100;
+ down(el('secondPage'),650,500);move(610,470);up(610,470);await wait(10);
+ assert(canvas.scrollLeft===640&&canvas.scrollTop===130&&book.page===0,'two-page view pans without changing page');
+ assert(JSON.stringify(book.cards)===original&&!testErrors.length,testErrors.join('; '));
+ document.body.innerHTML='<pre id="test-result">PASS: zoomed background-only pan, box/subtitle/card activation, selection drag exclusion, two axes/two pages, modifiers, fit selection, editing and cancellation</pre>';
+})().catch(error=>{const output=document.createElement('pre');output.id='test-result';output.textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(output);});
+</script>

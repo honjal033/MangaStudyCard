@@ -1,0 +1,37 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const make=(id,y)=>({id,original:'source '+id,translation:'표시된 자막 '+id,bbox:[90,y,250,210],iw:1000,ih:1400});
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg','2.svg'],page:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[make('a',100),make('b',500),...Array.from({length:7},(_,i)=>({id:'f'+i,original:'카드 스크롤 검증 '.repeat(6),translation:'검증 내용'}))],1:[make('c',200)]}};
+ show();await Promise.all([el('pic'),el('secondPage')].map(image=>image.decode()));size();await BoxTranslations.reload();await frame();await frame();
+ const card=id=>document.querySelector('.card[data-card="'+id+'"]'),box=id=>document.querySelector('.box[data-card="'+id+'"]'),text=id=>box(id).querySelector('.box-translation-text');
+ const point=node=>{const range=document.createRange();range.selectNodeContents(node);const r=range.getBoundingClientRect();return {clientX:r.left+r.width/2,clientY:r.top+r.height/2};};
+ const click=(node,p)=>node.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,...p}));
+ const hover=async p=>{document.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,...p}));await frame();await frame();};
+ const fits=node=>{const r=node.getBoundingClientRect(),p=el('cardPanel').getBoundingClientRect();return r.top>=p.top-1&&r.bottom<=p.bottom+1;};
+ click(text('a'),point(text('a')));assert(active==='a'&&selectionKind==='balloon'&&card('a').classList.contains('active')&&!card('a').classList.contains('selected'),'subtitle click activates linked card without changing selection type');
+ const initialScroll=el('cardPanel').scrollTop;click(text('a'),point(text('a')));assert(el('cardPanel').scrollTop===initialScroll,'fully visible active card does not scroll');
+ click(text('c'),point(text('c')));assert(active==='c'&&card('c').classList.contains('active')&&fits(card('c')),'second-page subtitle reveals clipped linked card');
+ const r=box('b').getBoundingClientRect();click(box('b'),{clientX:r.left+4,clientY:r.top+4});assert(active==='b'&&selectionKind==='box'&&card('b').classList.contains('active')&&fits(card('b')),'source box activates its linked card');
+ el('cardPanel').scrollTop=0;await frame();
+ const beforeSelected=[...selectedCards].join(','),beforeScroll=el('cardPanel').scrollTop;
+ await hover(point(text('a')));assert(card('a').classList.contains('linked-hover')&&el('canvas').dataset.pointerScope==='balloon','subtitle hover highlights linked card');
+ assert([...selectedCards].join(',')===beforeSelected&&el('cardPanel').scrollTop===beforeScroll,'hover changes neither selection nor card scroll');
+ const guides=el('btHoverLayer'),source=box('a').getBoundingClientRect();
+ assert(guides.children.length===3&&[...guides.children].some(guide=>{
+  const ring=guide.getBoundingClientRect();
+  return ['left','top','right','bottom'].every(edge=>Math.abs(ring[edge]-source[edge])<.5)&&getComputedStyle(guide).borderTopWidth==='1px';
+ }),'subtitle hover guides cover the subtitle, its source box and its linked card');
+ await hover({clientX:r.left+4,clientY:r.top+4});assert(!card('a').classList.contains('linked-hover')&&card('b').classList.contains('linked-hover')&&el('canvas').dataset.pointerScope==='box','box hover switches linked card');
+ const c=el('canvas').getBoundingClientRect();await hover({clientX:c.left+3,clientY:c.bottom-3});assert(!guides.children.length&&!document.querySelector('.card.linked-hover'),'leaving region clears all hover guides');
+ // Real hit-testing chooses only the top overlapping source box/subtitle.
+ box('b').style.left=box('a').style.left;box('b').style.top=box('a').style.top;await frame();
+ const overlapPoint=point(text('a')),hit=document.elementFromPoint(overlapPoint.clientX,overlapPoint.clientY).closest('.box');assert(hit,'overlap hits a box');await hover(overlapPoint);
+ assert(document.querySelectorAll('.card.linked-hover').length===1&&card(hit.dataset.card).classList.contains('linked-hover'),'overlapping layers highlight only top target card');
+ el('cardPanelToggle').click();assert(el('cardPanel').hidden,'card panel hidden');click(text('c'),point(text('c')));assert(el('cardPanel').hidden&&card('c').classList.contains('active'),'linked selection preserves intentionally hidden panel');el('cardPanelToggle').click();await frame();assert(!el('cardPanel').hidden&&fits(card('c')),'reopening reveals linked selection');
+ assert(el('btBalloonEditor').querySelector('h3').textContent.includes('자막 편집')&&el('boxTranslationToolbarToggle').title.includes('자막'),'subtitle labels updated');
+ assert([...document.querySelectorAll('button,label,h3')].every(node=>!node.textContent.includes('말풍선')),'no old feature name in UI');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: subtitle/box click-to-card, two-page clipping/panel visibility, bidirectional thin hover, top-layer hit, no hover scroll and subtitle naming</pre>';
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

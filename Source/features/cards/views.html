@@ -1,0 +1,73 @@
+<!-- fragment:cardContext -->
+<div id="cardContext" role="menu" hidden><button id="cardShift">카드 페이지 조정</button><button id="contextAddCard" role="menuitem">카드 추가</button><hr><button id="contextEdit" role="menuitem">편집</button><button id="contextRegion" role="menuitem" title="이 카드의 박스 영역을 이미지에서 드래그해 지정하거나 다시 설정">박스 영역 지정</button><button id="contextTranslate" role="menuitem">번역</button>
+<button id="contextApiRead" type="button" role="menuitem" hidden>박스 AI 판독·번역</button>
+<hr><button id="mergeCards" role="menuitem">합치기</button><hr><button id="contextDelete" role="menuitem"><span>삭제</span><small>Del</small></button></div>
+<!-- /fragment:cardContext -->
+
+<!-- fragment:editor -->
+<dialog id="editor"><form><button type="button" id="closeEditor" aria-label="닫기">×</button><h3>자막 카드</h3><label>원문<textarea name="original"></textarea></label><label>음역 · 한글 발음<textarea name="reading"></textarea></label><label>한국어 번역<textarea name="translation"></textarea></label><label>주석<textarea name="note"></textarea></label><div id="cardArrangement" class="card-arrangement-status"><span>배열 <strong id="cardArrangementState">기본</strong></span><button type="button" id="cardArrangementReset" title="이 자막의 줄바꿈·정렬·읽기 방향·위치·간격·배열 규칙을 기본값으로 초기화. 글꼴·색상과 카드 본문은 유지합니다." hidden>초기화</button></div>
+<div id="cardApiActions"><button type="button" id="cardApiRead" aria-label="박스 AI 판독·번역"></button><button type="button" id="cardApiSettings">기본 설정</button><small id="cardApiModel"></small></div>
+<p id="editorTranslationError" role="alert" hidden></p>
+<div class="dialog-actions"><button type="submit" id="confirmEditing">확인</button><button type="button" id="translateEditing" aria-label="원문 AI 번역"></button><button type="button" id="deleteEditing">삭제</button></div></form></dialog>
+<dialog id="cardApiDefaults" aria-labelledby="cardApiTitle">
+ <form id="cardApiForm">
+  <h3 id="cardApiTitle">자막 카드 API 기본 설정</h3>
+  <div class="ai-engine-list">
+   <label>API 서비스 <select id="cardApiProvider"></select></label>
+   <label>기본 모델 · 목록 선택 또는 직접 입력 <input id="cardApiDefaultModel" type="text" list="cardApiModels" autocomplete="off" required></label>
+   <datalist id="cardApiModels"></datalist>
+  </div>
+  <div class="ai-inline"><button type="button" id="cardApiCredentials">API 설정</button><span id="cardApiKeyState"></span></div>
+  <label class="ai-inline"><input id="cardApiReading" type="checkbox" checked>일본어 → 한국어일 때 음역도 생성</label>
+  <p class="api-note">새 카드와 기존 카드의 영역 판독에 공통으로 사용합니다. 모델과 키는 AI 도구의 같은 API 설정을 사용합니다.</p>
+  <p class="api-note">선택한 박스 이미지와 작품 교정문을 API로 보내 원문과 번역을 한 번에 받습니다. 이미지 입력을 지원하는 모델이 필요하며 사용 요금이 발생합니다.</p>
+  <p id="cardApiError" role="status"></p>
+  <div class="dialog-actions"><button id="cardApiSave" type="submit">확인</button><button type="button" id="cardApiCancel">취소</button></div>
+ </form>
+</dialog>
+<!-- /fragment:editor -->
+
+<!-- fragment:textDialog -->
+<dialog id="textDialog"><h3>텍스트 내보내기</h3>
+<label><input type="checkbox" value="original" checked> 선택된 원문 언어</label>
+<label><input type="checkbox" value="reading"> 선택된 언어쌍의 음역</label>
+<label><input type="checkbox" value="translation" checked> 선택된 번역 언어</label>
+<label><input type="checkbox" value="note"> 주석</label>
+<p id="textStatus" role="status"></p><div class="dialog-actions"><button id="saveText">확인</button><button id="cancelText">취소</button></div></dialog>
+<!-- /fragment:textDialog -->
+
+<!-- fragment:shiftDialog -->
+<dialog id="shiftDialog"><h3>카드 페이지 조정</h3>
+<form id="shiftForm"><label>범위 <select id="shiftScope"><option value="one">한 페이지</option><option value="tail">시작부터 마지막까지</option><option value="range">지정 범위</option></select></label>
+<p><label>시작 <input id="shiftStart" type="number" min="1" required></label> <label id="shiftEndLabel">끝 <input id="shiftEnd" type="number" min="1"></label></p>
+<p><label>방향 <select id="shiftSign"><option value="1">뒤로 밀기</option><option value="-1">앞당기기</option></select></label> <label><input id="shiftCount" type="number" min="1" required value="1"> 페이지</label></p>
+<p id="shiftPreview" role="status"></p><button type="button" id="shiftOpenAlignment">자막 페이지 편집…</button><div class="dialog-actions"><button id="shiftApply">확인</button><button type="button" id="shiftClose">취소</button></div></form></dialog>
+<!-- /fragment:shiftDialog -->
+
+<!-- fragment:pageAlignmentDialog -->
+<dialog id="pageAlignmentDialog" aria-labelledby="alignmentTitle">
+<h3 id="alignmentTitle">자막 페이지 편집</h3>
+<p id="alignmentInfo" hidden></p>
+<fieldset id="alignmentControls" disabled>
+ <div class="alignment-columns">
+  <label>이미지 쪽 · 배치할 자막<select id="alignmentPages" size="14" aria-label="페이지 배치"></select></label>
+  <div class="alignment-preview"><span id="alignmentFilename"></span><img id="alignmentImage" alt="선택한 만화 페이지" hidden></div>
+  <div><strong id="alignmentSource">자막 미리보기</strong><ol id="alignmentCaptions"></ol></div>
+ </div>
+ <div class="alignment-tools"><label>쪽수 <input id="alignmentCount" type="number" min="1" value="1"></label>
+ <button id="alignmentInsert">선택 위치에 빈 쪽 삽입</button><button id="alignmentDelete">선택 위치에서 삭제</button></div>
+ <div class="alignment-tools"><button id="alignmentMatch" hidden>파일명으로 맞추기</button><button id="alignmentEarlier">한 쪽 앞으로</button><button id="alignmentLater">한 쪽 뒤로</button><button id="alignmentUndo">되돌리기</button></div>
+</fieldset>
+<p id="alignmentStatus" role="status"></p>
+<div class="dialog-actions"><button id="alignmentRetry" hidden>다시 확인</button><button id="alignmentSave" disabled>저장</button><button id="alignmentClose">취소</button></div>
+</dialog>
+<!-- /fragment:pageAlignmentDialog -->
+
+<!-- fragment:cardFieldSettings -->
+<details id="cardFieldSettings" hidden><summary>카드 내용 표시 · ja-ko</summary><div class="field-toggles">
+<label><input type="checkbox" data-card-field="original" checked>원문 표시</label>
+<label><input type="checkbox" data-card-field="reading" checked>음역 표시</label>
+<label><input type="checkbox" data-card-field="translation" checked>번역 표시</label>
+<label><input type="checkbox" data-card-field="note" checked>주석 표시</label>
+</div></details>
+<!-- /fragment:cardFieldSettings -->

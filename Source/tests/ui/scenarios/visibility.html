@@ -1,0 +1,41 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,message)=>{if(!value)throw Error(message);};
+const frame=()=>new Promise(requestAnimationFrame);
+(async()=>{
+ await wait(100);await showLibrary();assert(!testErrors.length,testErrors.join('; '));
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg'],page:0,view:{},cards:{0:[{id:'a',original:'source a',translation:'첫 번째 자막',bbox:[150,200,240,240],iw:1000,ih:1400},{id:'b',original:'source b',translation:'두 번째 자막',bbox:[150,600,240,240],iw:1000,ih:1400}]}};
+ show();await el('pic').decode();size();await BoxTranslations.reload();await frame();await frame();
+ const saved=JSON.stringify(book.cards);
+ const cardMenu=id=>document.querySelector('.card[data-card="'+id+'"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:1200,clientY:200}));
+ const balloon=id=>document.querySelector('.box[data-card="'+id+'"] .box-translation-text');
+ select('a',false);cardMenu('a');assert(el('cardShowBalloon').hidden,'no restore action for a visible balloon');el('cardContext').hidden=true;
+ select(null,false);
+ const range=document.createRange();range.selectNodeContents(balloon('a'));const rect=range.getBoundingClientRect();
+ balloon('a').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:rect.left+rect.width/2,clientY:rect.top+rect.height/2}));
+ const badge=el('boxTranslationToggle').querySelector('.visibility-off-badge circle');
+ assert(badge&&Number(badge.getAttribute('cx'))>12&&Number(badge.getAttribute('cy'))<12&&Number(badge.getAttribute('r'))>4.2,'hide badge enlarged at upper right');
+ await el('boxTranslationToggle').onclick();await BoxTranslations.flush();await frame();await frame();
+ assert(!balloon('a')&&balloon('b'),'hide removes only targeted balloon');
+ select('a',false);cardMenu('a');
+ assert(!el('cardShowBalloon').hidden&&el('cardShowBalloon').getClientRects().length&&el('cardShowBalloon').querySelector('svg')&&!el('cardShowBalloon').textContent.trim(),'hidden balloon exposes visible eye icon in card menu');
+ assert(el('cardShowBalloon').getAttribute('aria-label')==='자막 다시 표시','restore tooltip and accessible label');
+ await el('cardShowBalloon').onclick();await BoxTranslations.flush();await frame();await frame();
+ assert(balloon('a')&&balloon('b')&&el('cardContext').hidden,'restore immediately renders balloon and closes menu');
+ cardMenu('a');assert(el('cardShowBalloon').hidden,'restore action disappears once shown');el('cardContext').hidden=true;
+ fixtureState.mode='custom';fixtureState.cards={a:false,b:true};await BoxTranslations.reload();await frame();
+ select('a',false);select('b',false,true);cardMenu('b');
+ assert(selectedCards.size===2&&!el('cardShowBalloon').hidden,'mixed selection can restore hidden member');
+ await el('cardShowBalloon').onclick();await BoxTranslations.flush();await frame();await frame();
+ let action=requests.filter(r=>r.args.action==='visibility').at(-1).args;
+ assert(action.visible===true&&JSON.stringify(action.cards)==='["a"]','mixed selection changes only hidden member');
+ fixtureState.cards={a:false,b:false};await BoxTranslations.reload();await frame();cardMenu('b');
+ await el('cardShowBalloon').onclick();await BoxTranslations.flush();await frame();await frame();
+ action=requests.filter(r=>r.args.action==='visibility').at(-1).args;
+ assert(action.visible===true&&action.cards.length===2&&balloon('a')&&balloon('b'),'restore selected hidden balloons together');
+ select(null,false);el('cardPanel').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));assert(el('cardShowBalloon').hidden,'empty selection hides restore action');
+ assert(JSON.stringify(book.cards)===saved,'visibility changes preserve all card text and source boxes');
+ assert(!testErrors.length,testErrors.join('; '));
+ document.body.innerHTML='<pre id="test-result">PASS: hide badge upper-right, single/mixed/group restore from card eye icon, action visibility, immediate render and preserved cards</pre>';
+})().catch(error=>{const output=document.createElement('pre');output.id='test-result';output.textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(output);});
+</script>

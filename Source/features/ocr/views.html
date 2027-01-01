@@ -1,0 +1,18 @@
+<!-- fragment:ocrSetupDialog -->
+<dialog id="ocrSetupDialog" class="work-dialog" aria-labelledby="ocrSetupTitle"><form id="ocrSetupForm">
+<h3 id="ocrSetupTitle">원문 추출</h3><p id="ocrSetupTarget"></p>
+<fieldset><legend>추출 범위</legend>
+<label><input type="radio" name="ocrScope" id="ocrPage" value="page" checked>현재 페이지</label>
+<label><input type="radio" name="ocrScope" id="ocrBook" value="book">책 전체</label>
+<label><input type="radio" name="ocrScope" id="ocrSelected" value="cards">선택 영역 추출</label>
+<label><input type="radio" name="ocrScope" id="ocrEmpty" value="empty">빈 원문 영역 추출 · 책 전체</label>
+<label id="ocrRegionChoice" hidden><input type="radio" name="ocrScope" value="region">방금 지정한 영역</label>
+</fieldset>
+<fieldset><legend>기존 카드 처리</legend>
+<label><input type="radio" name="ocrExisting" id="ocrReplace" value="replace" checked>기존 카드 삭제 후 새로 추출</label>
+<label><input type="radio" name="ocrExisting" id="ocrKeep" value="keep">기존 카드 유지하고 추출</label>
+</fieldset><p id="ocrSetupDescription" class="work-description"></p><p id="ocrSetupError" role="status"></p>
+<div class="work-actions"><button id="ocrSetupStart" type="submit">확인</button><button id="ocrSetupCancel" type="button">취소</button></div>
+</form></dialog>
+<!-- /fragment:ocrSetupDialog -->
+

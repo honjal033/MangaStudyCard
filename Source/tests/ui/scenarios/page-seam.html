@@ -1,0 +1,63 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const make=(id,y)=>({id,original:'source '+id,translation:'두 페이지 경계를 넘어가는 자막',bbox:[450,y,100,100],iw:1000,ih:1400});
+ const cover=(id,y)=>({...make(id,y),translation:'배경이 있는 박스',bbox:[0,y,1000,100]});
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',source_language:'ja',target_language:'ko',refs:['1.svg','2.svg'],page:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[make('a',350),cover('cover-b',750)],1:[make('b',750),cover('cover-a',350)]}};
+ fixtureState.style={...fixtureBase,font_size:42,layout_avoid_overlap:false};
+ for(const card of Object.values(book.cards).flat())fixtureState.card_styles[card.id]={manual_layout:{field:'translation',source:card.translation,text:card.translation}};
+ for(const id of ['cover-a','cover-b'])Object.assign(fixtureState.card_styles[id],{white_background:true,background_color:'#c9d8ec',opacity:1});
+ show();await el('pic').decode();await el('secondPage').decode();await document.fonts.ready;
+ const canvas=el('canvas'),ink=id=>{const range=document.createRange();range.selectNodeContents(document.querySelector('.box[data-card="'+id+'"] .box-translation-text'));return range.getBoundingClientRect();};
+ for(const reverse of [false,true])for(const magnification of [1,1.5]){
+  // Measure from the original anchor, before any edge correction in the new direction.
+  for(const id of ['a','b'])fixtureState.card_styles[id].offset_x=0;
+  reverseSpread=reverse;updateSpread();zoom=magnification;size();await BoxTranslations.reload();await frame();await frame();
+  const before=[el('pic'),el('secondPage')].map(img=>img.getBoundingClientRect().toJSON()),scrollSize=[canvas.scrollWidth,canvas.scrollHeight];
+  const seam=reverse?before[0].left:before[0].right;
+  for(const [id,index] of [['a',0],['b',1]]){const r=ink(id);fixtureState.card_styles[id].offset_x=(fixtureState.card_styles[id].offset_x||0)+(seam-(r.left+r.right)/2)/before[index].width;}
+  await BoxTranslations.reload();await frame();await frame();
+  for(const [index,img] of [el('pic'),el('secondPage')].entries())for(const key of ['left','top','width','height'])assert(Math.abs(img.getBoundingClientRect()[key]-before[index][key])<.1,'subtitle overflow leaves image '+key+' unchanged');
+  assert(canvas.scrollWidth===scrollSize[0]&&canvas.scrollHeight===scrollSize[1],'subtitle overflow does not expand scrolling');
+  canvas.scrollLeft+=seam-(canvas.getBoundingClientRect().left+canvas.clientWidth/2);await frame();
+  const currentSeam=reverse?el('pic').getBoundingClientRect().left:el('pic').getBoundingClientRect().right;
+  for(const id of ['a','b']){
+   const initial=ink(id),viewport=canvas.getBoundingClientRect();canvas.scrollTop+=(initial.top+initial.bottom)/2-(viewport.top+viewport.height/2);await frame();
+   const r=ink(id),text=document.querySelector('.box[data-card="'+id+'"] .box-translation-text');
+   assert(r.left<currentSeam-12&&r.right>currentSeam+12,'fixture crosses page seam');
+   const fill=document.querySelector('.box[data-card="cover-'+id+'"] .box-translation-background');
+   const outline=text.parentElement.querySelector('.box-translation-outline');
+   const otherPageX=currentSeam+((id==='a')!==reverse?12:-12),y=(r.top+r.bottom)/2;
+   // Include paint-only elements in the hit stack to check what lies above the opaque fill.
+   fill.style.pointerEvents=outline.style.pointerEvents='auto';
+   const stack=document.elementsFromPoint(otherPageX,y);
+   fill.style.pointerEvents=outline.style.pointerEvents='';
+   assert(stack.indexOf(text)===0&&stack.indexOf(outline)>0&&stack.indexOf(fill)>stack.indexOf(outline),'subtitle '+id+' and its outline must paint above the facing page box fill');
+   for(const x of [currentSeam-12,currentSeam+12]){
+    const y=(r.top+r.bottom)/2,hit=document.elementFromPoint(x,y);
+    assert(hit?.closest('.box-translation-text')===text,'subtitle '+id+' visible across seam '+JSON.stringify({reverse,magnification,x,side:x<currentSeam?'left':'right',hit:hit?.id||hit?.className}));
+    hit.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,clientX:x,clientY:y,button:0}));assert(active===id&&selectedCards.has(id),'cross-seam subtitle still selects its own card');
+   }
+  }
+ }
+ const savedStyles=structuredClone(fixtureState.card_styles);
+ zoom='fit';size();await frame();size();
+ Object.assign(fixtureState.card_styles.a,{offset_x:-2,offset_y:-2});
+ Object.assign(fixtureState.card_styles.b,{offset_x:2,offset_y:2});
+ await BoxTranslations.reload();await frame();await frame();
+ const view=canvas.getBoundingClientRect();
+ for(const id of ['a','b']){
+  const r=ink(id);
+  assert(r.top>=view.top&&r.bottom<=view.top+canvas.clientHeight&&r.left>=view.left&&r.right<=view.left+canvas.clientWidth,'subtitle clipped by viewer edge '+id);
+ }
+ fixtureState.card_styles=savedStyles;
+ for(const id of ['a','b'])fixtureState.card_styles[id].offset_x=0;
+ zoom=1;reverseSpread=false;updateSpread();size();canvas.scrollTop=0;canvas.scrollLeft=0;await BoxTranslations.reload();await frame();await frame();
+ const seam=el('pic').getBoundingClientRect().right;
+ for(const [id,img] of [['a',el('pic')],['b',el('secondPage')]]){const r=ink(id);fixtureState.card_styles[id].offset_x+=(seam-(r.left+r.right)/2)/img.getBoundingClientRect().width;}
+ await BoxTranslations.reload();await frame();await frame();const a=ink('a'),b=ink('b');window.testScreenshotClip={x:Math.max(0,seam-200),y:Math.max(0,a.top-25),width:400,height:Math.min(innerHeight-a.top-25,b.bottom-a.top+65),scale:1};
+ for(const img of [el('pic'),el('secondPage')])img.style.outline='1px solid #999';
+ assert(!testErrors.length,testErrors.join('; '));const result=document.createElement('pre');result.id='test-result';result.hidden=true;result.textContent='PASS: both subtitles and outlines paint above facing-page box fills, with normal/reversed spreads, zoom and card selection without moving images or extending scrolling';document.body.append(result);
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

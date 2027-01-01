@@ -1,0 +1,76 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(condition,message)=>{if(!condition)throw Error(message);};
+async function until(predicate){for(let i=0;i<100&&!predicate();i++)await wait(10);assert(predicate(),'timed out');}
+(async()=>{
+ await wait(100);
+ const app=ReaderApp, fetchBefore=window.fetch, saves=[], dialog=el('pageAlignmentDialog');
+ const refs=['1.svg','2.svg','3.svg','4.svg'], captions={0:['one'],1:['two'],2:['three'],3:['four']};
+ let currentRefs=refs, needRepair=false, allowDelete=false;
+ book={book:'layout',title:'Fixture',page:0,mode:'split',refs,cards:{},view:{spreadView:true,pairOffset:0}};show();await pending;
+ window.confirm=()=>allowDelete;
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options?.body||'{}'), response=data=>new Response(JSON.stringify(data));
+  if(url==='/subtitle-page-layout'){
+   if(args.layout){saves.push(args);needRepair=false;return response(true);}
+   return response({sources:refs,refs:currentRefs,captions,occupied:[0,1,2,3],revision:'revision'});
+  }
+  if(url==='/load')return response({...book,cards:{0:[{id:'saved',original:'saved'}]}});
+  if(url==='/open')return response(needRepair?{alignment_book:book.book}:{...book,refs:currentRefs});
+  return fetchBefore(url,options);
+ };
+ const loaded=()=>dialog.open&&!el('alignmentControls').disabled;
+ const select=index=>{el('alignmentPages').selectedIndex=index;el('alignmentPages').dispatchEvent(new Event('change'));};
+ el('secondSheet').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ el('openPageAlignment').click();await until(loaded);
+ assert(el('alignmentPages').selectedIndex===1 && el('alignmentCaptions').textContent==='two','starts on clicked side of spread');
+ el('alignmentCount').value=2;el('alignmentCount').dispatchEvent(new Event('input'));el('alignmentInsert').click();
+ assert(el('alignmentPages').length===6 && el('alignmentSave').disabled,'two inserted blanks protect overflow');
+ select(5);assert(el('alignmentImage').hidden && el('alignmentCaptions').textContent==='four','overflow keeps caption preview');
+ el('alignmentUndo').click();assert(el('alignmentPages').length===4 && el('alignmentSave').disabled,'undo restores layout');
+ el('alignmentLater').click();assert(el('alignmentPages').selectedIndex===2 && el('alignmentCaptions').textContent==='two','move keeps selected subtitles');
+ el('alignmentClose').click();assert(!dialog.open && !saves.length,'cancel discards draft');
+ app.pageShift.openPageShift(1);el('shiftOpenAlignment').click();await until(loaded);
+ el('alignmentDelete').click();
+ assert(el('alignmentCaptions').textContent==='three' && el('alignmentStatus').textContent.includes('1개'),'delete pulls following subtitles forward');
+ el('alignmentSave').click();assert(!saves.length && dialog.open,'declined deletion keeps preview');
+ allowDelete=true;el('alignmentSave').click();await until(()=>!dialog.open && book.cards[0]?.[0]?.id==='saved');
+ assert(JSON.stringify(saves[0].layout)==='[0,2,3,null]' && saves[0].revision==='revision','saves validated mapping');
+ currentRefs=['1.svg','3.svg','4.svg'];needRepair=true;
+ await app.library.openBook('changed');await until(loaded);
+ assert(el('alignmentPages').selectedIndex===1 && el('alignmentImage').src.endsWith('/alignment-image/layout/1'),'opens repair at first changed image');
+ el('alignmentMatch').click();
+ assert(el('alignmentImage').hidden && el('alignmentCaptions').textContent==='two' && el('alignmentSave').disabled,'a missing image leaves its subtitle visible for explicit removal');
+ el('alignmentUndo').click();
+ assert(el('alignmentPages').selectedIndex===1 && el('alignmentCaptions').textContent==='two','undo restores the placement before filename matching');
+ el('alignmentDelete').click();el('alignmentSave').click();await until(()=>!dialog.open && book.refs.length===3);
+ assert(JSON.stringify(saves[1].layout)==='[0,2,3]','repair reopens work with new page count');
+ const remove=el('deleteComicPage'),menu=()=>el('secondSheet').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ book={...book,refs,page:0,folderSource:false,view:{spreadView:true,pairOffset:0,reverseSpread:true}};
+ show();await pending;menu();
+ assert(remove.disabled&&remove.getClientRects().length&&remove.title.includes('EPUB'),'archive has visible disabled action with reason');
+ book.folderSource=true;currentRefs=refs;menu();
+ assert(!remove.disabled&&remove.textContent.includes('2쪽'),'target second page in reverse spread');
+ allowDelete=false;await remove.onclick();assert(saves.length===2,'cancel leaves files unchanged');
+ allowDelete=true;menu();
+ await el('secondPage').decode();assert(el('secondPage').naturalWidth===1000,'original second image loaded');
+ const beforeDelete=window.fetch;
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options?.body||'{}');
+  if(url==='/subtitle-page-layout'&&'deletePage' in args){saves.push(args);currentRefs=currentRefs.filter((_,i)=>i!==args.deletePage);return new Response('true');}
+  if(url==='/subtitle-page-layout')return Response.json({sources:currentRefs,refs:currentRefs,captions,revision:'revision'});
+  if(url==='/load')return Response.json({...book,refs:currentRefs});
+  return beforeDelete(url,options);
+ };
+ await remove.onclick();
+ assert(saves[2]?.deletePage===1&&book.refs[1]==='3.svg','only clicked page removed and spread refreshed');
+ await el('secondPage').decode();
+ assert(el('secondPage').naturalWidth===900&&el('pic').naturalWidth===1000,'second image refreshed without turning the page');
+ book={...book,view:{spreadView:false}};show();await el('pic').decode();
+ el('sheet').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+ await remove.onclick();await el('pic').decode();
+ assert(book.page===0&&el('pic').naturalWidth===900&&el('secondSheet').hidden,'single view refreshes at the same index');
+ assert(!testErrors.length,testErrors.join(' / '));
+ document.body.innerHTML='<pre id="test-result">PASS: page alignment preview, cancel, undo, save and repair</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>

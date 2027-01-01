@@ -1,0 +1,57 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);const app=ReaderApp;
+ delete window.pending;delete window.host;
+ const nativeClose=()=>Function('return '+window.nativeCloseScript)();
+ assert(!('pending' in window)&&!('host' in window),'legacy globals absent');
+ const card={id:'a',original:'source',translation:'old'};
+ app.session.book={book:'fixture',title:'Closing',series:'Test',volume:'1',refs:['1.svg'],page:0,cards:{0:[card]}};
+ app.viewer.show();await app.session.pending;await BoxTranslations.reload();
+ app.cardEditor.edit(card);el('editor').querySelector('form').elements.translation.value='last typed text';
+ const originalFetch=window.fetch;let releaseSave;let saves=0;
+ window.fetch=async(url,options)=>{if(url==='/save'){saves++;await new Promise(r=>releaseSave=r);}return originalFetch(url,options);};
+ const flush=BoxTranslations.flush;let releaseSubtitle;BoxTranslations.flush=()=>new Promise(r=>releaseSubtitle=r);
+ let before=hostMessages.filter(x=>x==='close').length;
+ assert(nativeClose()===true&&nativeClose()===true,'native bridge accepts duplicate close safely');
+ await wait(20);assert(saves===1&&hostMessages.filter(x=>x==='close').length===before,'waits for last card edit');
+ releaseSave();await wait(20);assert(hostMessages.filter(x=>x==='close').length===before,'waits for subtitle edits');
+ releaseSubtitle();await wait(20);assert(hostMessages.filter(x=>x==='close').length===before+1,'one close after both queues');
+ assert(requests.filter(r=>r.route==='save').at(-1).args.cards[0].translation==='last typed text','last un-debounced edit persisted');
+ BoxTranslations.flush=flush;window.fetch=async(url,options)=>url==='/save'?new Response('fixture save failure',{status:500}):originalFetch(url,options);
+ before=hostMessages.filter(x=>x==='close').length;nativeClose();await wait(30);
+ assert(hostMessages.at(-1)==='close-failed'&&hostMessages.filter(x=>x==='close').length===before,'failed save prevents exit and acknowledges failure');
+ assert(el('status').textContent.includes('fixture save failure'),'save failure visible');
+ assert(el('closeSaveDialog').open&&el('closeSaveReason').textContent.includes('fixture save failure'),'failure offers a choice');
+ assert(el('closeDraftText').value.includes('last typed text'),'unsaved card text can be copied');
+ nativeClose();await wait(10);el('continueEditing').click();
+ assert(!el('closeSaveDialog').open&&el('editor').open&&hostMessages.at(-1)==='close-failed','continue keeps the draft and releases native X');
+ await app.lifecycle.requestClose();window.fetch=originalFetch;await el('retryCloseSave').onclick();assert(hostMessages.at(-1)==='close','retry succeeds');
+ app.session.editing=null;el('editor').close();await wait(20);
+ window.fetch=async(url,options)=>url==='/save'?new Response('offline',{status:503}):originalFetch(url,options);
+ await app.cardDocument.save().catch(()=>{});
+ await app.lifecycle.requestClose();
+ assert(el('closeSaveDialog').open&&el('closeDraftText').value.includes('last typed text'),'closed editor save failures are retained');
+ window.fetch=originalFetch;await el('retryCloseSave').onclick();
+ assert(hostMessages.at(-1)==='close'&&!el('closeSaveDialog').open,'retry writes the retained page before closing');
+ before=hostMessages.filter(x=>x==='close').length;
+ document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));await wait(30);
+ assert(hostMessages.filter(x=>x==='close').length===before+1,'exit shortcut shares lifecycle bridge');
+ const savedBook={...app.session.book,language_revision:8,source_language:'ja',target_language:'ko'};
+ window.fetch=async(url,options)=>url==='/load'?Response.json(savedBook):originalFetch(url,options);
+ await app.sync.refreshReaderCards();
+ assert(app.session.book.language_revision===8,'background refresh adopts the language revision with its cards');
+ window.fetch=async(url,options)=>url==='/box-translation-settings'&&JSON.parse(options.body).action==='edit_text'
+  ?new Response('언어 설정이 변경되었습니다.',{status:400}):originalFetch(url,options);
+ const edit={action:'edit_text',page:0,card:'a',field:'translation',language_revision:7,expected_source:'old',text:'미저장 초안',layout_text:'미저장 초안'};
+ await app.subtitleState.mutate(edit);
+ await app.subtitleState.mutate({action:'style',style:{font_size:20}});
+ await app.lifecycle.requestClose();
+ assert(el('closeSaveDialog').open&&el('closeDraftText').value===edit.text,'failed subtitle remains available to copy');
+ await el('retryCloseSave').onclick();
+ assert(el('closeSaveDialog').open&&hostMessages.at(-1)==='close-failed','persistent conflict returns to choices');
+ el('exitWithoutSaving').click();
+ assert(!el('closeSaveDialog').open&&hostMessages.at(-1)==='close','explicit discard exits despite the persistent failure');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: exact native close script without legacy globals, card/subtitle save queues, duplicate close, failure/retry and keyboard exit</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>

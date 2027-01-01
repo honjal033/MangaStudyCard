@@ -1,0 +1,30 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),assert=(value,message)=>{if(!value)throw Error(message);};
+(async()=>{
+ await wait(100);const app=ReaderApp;app.session.libraryWindow=true;await showLibrary();
+ const original=window.fetch;let roots=[],picked=0;
+ window.fetch=async(url,options)=>{
+  const args=JSON.parse(options.body);
+  if(url==='/manga-folders'){if(args.folders)roots=args.folders;return Response.json(roots);}
+  if(url==='/library-pick'){picked++;return Response.json({path:args.path,folder:!args.path.endsWith('.cbz'),has_images:args.path==='ImageVolume'});}
+  return original(url,options);
+ };
+ const deliver=async data=>{for(const callback of hostCallbacks)await callback({data});await app.imports.openQueue;};
+ await el('libraryFolderSettings').onclick();assert(el('mangaFoldersDialog').open,'sync settings reachable');
+ const list=el('mangaFoldersList');list.querySelector('button').click();
+ assert(hostMessages.at(-1).startsWith('pick-folder:'),'native folder picker');
+ await deliver({pickedFolder:'Test/Shelf'});assert(list.querySelector('input').value==='Test/Shelf','selected folder fills correct field');
+ await el('saveMangaFolders').onclick();assert(roots[0]==='Test/Shelf'&&!el('mangaFoldersDialog').open,'configured root saved and applied');
+ await el('libraryFolderSettings').onclick();list.querySelector('button:last-child').click();
+ await el('saveMangaFolders').onclick();assert(!roots.length,'last root can be removed');
+ const opens=()=>hostMessages.filter(m=>m.startsWith('open-native:')).length,count=opens();
+ app.imports.openBook();app.imports.openBook();assert(opens()===count+1,'one native selection at a time');
+ await deliver({sourceCancelled:true});assert(!app.imports.nativeOpenForLibrary&&!picked,'cancel allows retry');
+ app.imports.openBook();await deliver({source:'Books/1.cbz'});assert(hostMessages.at(-1)==='load:Books/1.cbz','separate window hands resolved book to reader');
+ app.imports.openBook();await deliver({source:'Books'});assert(picked===2&&requests.filter(r=>r.route==='library-folder').at(-1).args.path==='Books','picked folder opens in explorer');
+ app.imports.openBook();await deliver({source:'ImageVolume'});assert(hostMessages.at(-1)==='load:ImageVolume','picked image folder opens as a volume');
+ app.imports.openBook();await deliver({error:'picker failed'});assert(el('libraryImportStatus').textContent.includes('picker failed'),'visible picker error');
+ document.dispatchEvent(new KeyboardEvent('keydown',{key:'F2',bubbles:true,cancelable:true}));await wait(0);assert(app.imports.nativeOpenForLibrary,'open keyboard shortcut');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: sync roots add/remove, native folder selection, cancellation and separate-window book opening</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>

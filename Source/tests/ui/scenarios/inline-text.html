@@ -1,0 +1,49 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const make=id=>({id,original:'原文',reading:'음역',translation:'높은 말',note:'주석',bbox:[180,200,250,180],iw:1000,ih:1400,extra:{keep:true}});
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg','2.svg'],page:0,language_revision:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[make('a')],1:[make('b')]}};
+ show();await el('pic').decode();await el('secondPage').decode();size();await BoxTranslations.reload();
+ book.cards[0][0].translation='높은\n말';
+ fixtureState.card_styles.a={manual_layout:{field:'translation',source:'높은\n말',text:'높\n은 말'}};
+ await BoxTranslations.reload();await frame();await frame();
+ await BoxTranslations.startEdit(['a']);await ReaderApp.inlineEditor.startInline('a',1);
+ const input=el('btInlineText');assert(input,'inline editor opens');
+ input.setSelectionRange(input.value.length,input.value.length);assert(document.execCommand('insertText',false,'입니다'),'native text insertion');
+ await BoxTranslations.flush();assert(book.cards[0][0].translation==='높은 말입니다','typing updates card without adding a space inside a visually split word');
+ assert(document.querySelector('.card[data-card="a"] [data-field="translation"]').textContent.includes('높은 말입니다'),'card display updates in place');
+ input.setSelectionRange(1,1);input.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));await BoxTranslations.flush();
+ assert(book.cards[0][0].translation==='높은 말입니다'&&fixtureState.card_styles.a.manual_layout.text.includes('\n'),'Enter only changes subtitle layout');
+ input.setSelectionRange(input.value.length-3,input.value.length);assert(document.execCommand('delete'),'native selection deletion');await BoxTranslations.flush();
+ assert(book.cards[0][0].translation==='높은 말','selection deletion updates only text');
+ input.dispatchEvent(new CompositionEvent('compositionstart'));input.setSelectionRange(input.value.length,input.value.length);input.setRangeText('ㅎ',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));
+ const beforeComposition=requests.filter(r=>r.args.action==='edit_text').length;await wait(220);assert(requests.filter(r=>r.args.action==='edit_text').length===beforeComposition,'IME intermediate text is not saved');
+ input.setRangeText('한글',input.value.length-1,input.value.length,'end');input.dispatchEvent(new InputEvent('input',{bubbles:true,isComposing:true,inputType:'insertCompositionText'}));input.dispatchEvent(new CompositionEvent('compositionend'));await BoxTranslations.flush();
+ assert(book.cards[0][0].translation==='높은 말한글','completed Korean composition saved');
+ input.setSelectionRange(0,input.value.length);document.execCommand('delete');await BoxTranslations.flush();await frame();await frame();
+ assert(book.cards[0].length===1&&book.cards[0][0].translation===''&&el('btInlineText')===input,'empty text keeps connected card and editor');
+ input.focus();document.execCommand('insertText',false,'새 문장');await BoxTranslations.flush();
+ const preserved=book.cards[0][0];assert(preserved.original==='原文'&&preserved.reading==='음역'&&preserved.note==='주석'&&preserved.extra.keep,'other fields and metadata preserved');
+ // Queue edits while a prior request is in flight, then leave on a background click.
+ window.fixtureTextDelay=80;input.setSelectionRange(input.value.length,input.value.length);document.execCommand('insertText',false,' 하나');const first=BoxTranslations.flush();
+ document.execCommand('insertText',false,' 둘');
+ const canvas=el('canvas'),r=canvas.getBoundingClientRect(),point={clientX:r.right-10,clientY:r.bottom-10,button:0,pointerId:89,bubbles:true,cancelable:true};
+ canvas.dispatchEvent(new PointerEvent('pointerdown',point));window.dispatchEvent(new PointerEvent('pointerup',point));
+ assert(!el('btInlineText')&&!BoxTranslations.editing,'background click closes editor immediately');await first;await BoxTranslations.flush();
+ assert(book.cards[0][0].translation==='새 문장 하나 둘'&&fixtureTextCards[0][0].translation==='새 문장 하나 둘','latest queued content persists after leaving');window.fixtureTextDelay=0;
+ await BoxTranslations.startEdit(['b']);await ReaderApp.inlineEditor.startInline('b',0);const second=el('btInlineText');second.focus();second.setSelectionRange(0,second.value.length);document.execCommand('insertText',false,'두 번째 페이지');await BoxTranslations.flush();
+ assert(book.page===0&&book.view.spreadView&&book.cards[1][0].translation==='두 번째 페이지'&&book.cards[0][0].translation==='새 문장 하나 둘','second-page editing preserves reader page and spread');
+ BoxTranslations.endEdit();await BoxTranslations.flush();
+ const long='긴 설명이 여러 줄로 표시됩니다. '.repeat(30).trim();
+ book.cards[0][0].translation=long;book.cards[1][0].translation=long;
+ fixtureState.card_styles.b={manual_layout:{field:'translation',source:long,text:long.replace('표시됩니다. ','표시됩니다.\n')}};
+ await BoxTranslations.reload();await frame();await frame();
+ for(const id of ['a','b']){
+  const node=document.querySelector('.box[data-card="'+id+'"] .box-translation-text');
+  assert(node.textContent.split('\n').length>5&&node.textContent.replace(/\s/g,'')===long.replace(/\s/g,''),'wrap long descriptions without losing text');
+  assert(node.offsetWidth<=node.closest('.box').clientWidth+2,'description stays within box width');
+ }
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: native insertion/deletion, Enter isolation, IME, empty text, autosave queue, background exit and second-page card targeting</pre>';
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

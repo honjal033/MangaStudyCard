@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>교정문</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;gap:12px;padding:16px;background:#232a24;color:#eceee6;font:14px "Malgun Gothic",sans-serif}header{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{margin:0;font-size:18px}button{background:#303731;color:inherit;border:1px solid #505b50;border-radius:4px;padding:6px 14px;cursor:pointer}button:hover,button:focus-visible{background:#465c72}#closeCorrections{font-size:22px;line-height:1;padding:4px 9px}#correctionsPath{margin:0;overflow-wrap:anywhere;color:#b0bdad;max-height:70px;overflow:auto}textarea{flex:1;min-height:40px;width:100%;resize:none;background:#171c18;color:#eceee6;border:1px solid #556354;padding:12px;font:15px/1.6 "Malgun Gothic",sans-serif;tab-size:4}#correctionsMessage{margin:0;min-height:20px;color:#c4e6a6}footer{display:flex;align-items:center;justify-content:space-between;gap:16px}button:disabled{opacity:.5;cursor:wait}
+</style>
+<header><h1>교정문</h1><button id="closeCorrections" aria-label="저장하고 닫기" title="변경 내용을 저장하고 닫습니다">×</button></header>
+<p id="correctionsPath"></p><textarea id="correctionsText" aria-label="교정문 Markdown" spellcheck="false" disabled></textarea>
+<p id="correctionsMessage" role="status">불러오는 중…</p>
+<footer><button id="saveCorrections" disabled>확인</button><button id="cancelCorrections">취소</button></footer>
+<script>
+const selection=decodeURIComponent(location.hash.slice(1)),kind=selection.startsWith('common:')?'common':'work',bookId=kind==='common'?selection.slice(7):selection,text=document.getElementById('correctionsText'),statusLine=document.getElementById('correctionsMessage'),saveButton=document.getElementById('saveCorrections'),cancelButton=document.getElementById('cancelCorrections');
+const host=window.chrome?.webview;
+let loaded=false,saved='',savedPath='',savedPair=null,savedCode=null,savedExists=false,saving=null,closing=false;
+const notify=value=>host?host.postMessage(value):value==='editor-close'?window.close():null;
+async function api(route,args){const response=await fetch('/'+route,{method:'POST',headers:{'Content-Type':'application/json','X-Reader':'__TOKEN__'},body:JSON.stringify(args)});if(!response.ok)throw Error(await response.text());return response.json();}
+function controls(){saveButton.disabled=!loaded||!!saving||closing;cancelButton.disabled=!!saving||closing;text.disabled=!loaded||closing;}
+async function saveCorrections(){
+ if(saving)await saving;
+ if(!loaded||text.value===saved)return;
+ const value=text.value;statusLine.textContent='저장 중…';
+ saving=api('save-corrections',{book:bookId,kind,pair:savedPair,code:savedCode,exists:savedExists,text:value,previous_text:saved,path:savedPath});controls();
+ try{await saving;saved=value;savedExists=true;statusLine.textContent='저장했습니다.';}finally{saving=null;controls();}
+}
+async function closeWithSave(){
+ if(closing)return;
+ closing=true;controls();
+ try{await saveCorrections();notify('editor-close');}catch(error){closing=false;controls();statusLine.textContent='저장하지 못했습니다: '+error.message;notify('editor-close-failed');}
+}
+document.getElementById('closeCorrections').onclick=closeWithSave;
+cancelButton.onclick=()=>{if(!saving&&!closing)notify('editor-close');};
+saveButton.onclick=()=>saveCorrections().catch(error=>statusLine.textContent='저장하지 못했습니다: '+error.message);
+text.addEventListener('input',()=>{statusLine.textContent=text.value===saved?'저장된 내용입니다.':'수정됨 · ×로 닫으면 저장됩니다.';});
+document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='s'){event.preventDefault();saveButton.click();}});
+(async()=>{try{const result=await api('corrections',{book:bookId,kind});saved=text.value=result.text;savedPath=result.path;savedPair=result.pair;savedCode=result.code;savedExists=result.exists;document.title=result.title;document.querySelector('h1').textContent=result.title;notify('editor-title:'+result.title);document.getElementById('correctionsPath').textContent=result.path;loaded=true;statusLine.textContent=result.exists?'× 닫기: 저장 · 취소: 변경 취소':'파일 없음 · 교정 없이 번역합니다. 내용을 작성해 저장하면 생성됩니다.';controls();text.focus();}catch(error){statusLine.textContent=error.message;}})();
+</script></html>

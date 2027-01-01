@@ -1,0 +1,84 @@
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const assert=(value,message)=>{if(!value)throw Error(message);};
+(async()=>{
+ await wait(120);hideLibrary();
+ const card=(id,y=100)=>({id,original:'source',translation:'테스트 자막',bbox:[100,y,260,220],iw:1000,ih:1400});
+ book={book:'fixture',title:'Picker',series:'Test',volume:'1',refs:['1.svg','2.svg'],page:0,view:{spreadView:true,reverseSpread:false,pairOffset:0},cards:{0:[card('a'),card('b',600)],1:[card('c')]}};
+ show();await Promise.all([el('pic'),el('secondPage')].map(image=>image.decode()));size();await BoxTranslations.reload();await wait(100);
+ const box=id=>document.querySelector('.box[data-card="'+id+'"]'),fill=id=>box(id).querySelector('.box-translation-background'),visible=node=>!!node?.getClientRects().length;
+ const context=id=>{const target=box(id),r=target.getBoundingClientRect();target.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+2,clientY:r.top+2}));assert(el('boxContext').dataset.scope==='box','box menu opens');};
+ const choose=ids=>{ids.forEach((id,i)=>select(id,false,i>0,'box'));context(ids[0]);};
+ function pixels(colors){const canvas=document.createElement('canvas');canvas.width=1000;canvas.height=1400;const ctx=canvas.getContext('2d');colors.forEach((color,i)=>{ctx.fillStyle=color;ctx.fillRect(i%2*500,Math.floor(i/2)*700,500,700);});return canvas.toDataURL();}
+ const first=['#d03020','#20a060','#f0c030','#8030b0'],second=['#4588cc','#1267ab','#398921','#dd6699'];
+ el('pic').src=pixels(first);el('secondPage').src=pixels(second);await Promise.all([el('pic'),el('secondPage')].map(image=>image.decode()));size();await wait(70);
+ let nativeCalls=0;window.EyeDropper=class{open(){nativeCalls++;throw Error('Box picker must sample source pixels');}};
+ function sample(image,fx,fy){
+  const sampler=document.querySelector('.bt-color-sampling');assert(sampler&&BoxTranslations.pickingColor,'page sampler active');
+  const r=image.getBoundingClientRect(),clip=el('canvas').getBoundingClientRect(),x=r.left+r.width*fx,y=r.top+r.height*fy;
+  assert(x>clip.left&&x<clip.right&&y>clip.top&&y<clip.bottom,'sample point inside visible page');
+  sampler.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y}));
+  sampler.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,button:0,clientX:x,clientY:y}));
+ }
+ assert(!el('cardEyedropper')&&!el('cardBookmarkAdd')&&!el('cardBookmarkList'),'card menu excludes eyedropper and bookmarks');
+ edit(book.cards[0][0],0);assert(!el('editorLanguageManage')&&!el('editorLanguages'),'editor has no language buttons');closeAndSaveEditor();await pending;
+ choose(['a','c']);assert(visible(el('boxEyedropper'))&&!visible(el('bookmarkAdd'))&&!visible(el('bookmarkList')),'box-only actions');
+ const mr=el('boxMove').getBoundingClientRect(),pr=el('boxEyedropper').getBoundingClientRect();assert(Math.abs(mr.top-pr.top)<1&&pr.left>=mr.right,'picker beside edit');
+ assert(el('boxEyedropper').querySelector('svg [fill="currentColor"]')&&el('boxEyedropper').getAttribute('aria-label').includes('스포이드'),'picker icon has a filled bulb and an accessible name');
+ const beforeRect=el('pic').getBoundingClientRect().toJSON();let picking=el('boxEyedropper').onclick();
+ assert(getComputedStyle(el('boxes')).visibility==='hidden'&&getComputedStyle(el('secondBoxes')).visibility==='hidden','subtitle and box paint hidden while choosing source');
+ assert(JSON.stringify(el('pic').getBoundingClientRect().toJSON())===JSON.stringify(beforeRect),'source position unchanged');
+ const sampler=document.querySelector('.bt-color-sampling'),cursor=getComputedStyle(sampler).cursor;
+ assert(cursor.startsWith('url(')&&cursor.includes('3 29'),'eyedropper cursor with tip hotspot');
+ const cursorImage=new Image();cursorImage.src=cursor.match(/url\("?([^"\)]+)"?\)/)[1];await cursorImage.decode();assert(cursorImage.naturalWidth===32,'cursor SVG loads');
+ const held={selection:[...selectedCards].join(),page:book.page,zoom,scroll:el('canvas').scrollTop,hosts:hostMessages.length,cards:JSON.stringify(book.cards)};
+ const cardNode=document.querySelector('.card[data-card="b"]');
+ for(const type of ['pointerover','pointermove','pointerdown','pointerup'])cardNode.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,button:0,pointerId:99,clientX:50,clientY:80}));
+ cardNode.click();cardNode.dispatchEvent(new MouseEvent('dblclick',{bubbles:true,cancelable:true}));
+ for(const key of ['Delete','Backspace','Enter','Tab','ArrowRight','F11','b','z'])document.dispatchEvent(new KeyboardEvent('keydown',{key,ctrlKey:key==='z',bubbles:true,cancelable:true}));
+ for(const id of ['library','full','aiToolsButton'])el(id).click();
+ el('canvas').dispatchEvent(new WheelEvent('wheel',{deltaY:200,ctrlKey:true,bubbles:true,cancelable:true}));
+ await wait(40);
+ assert([...selectedCards].join()===held.selection&&book.page===held.page&&zoom===held.zoom&&el('canvas').scrollTop===held.scroll&&JSON.stringify(book.cards)===held.cards,'picker locks selections, edits, page navigation, zoom and scroll');
+ assert(hostMessages.length===held.hosts&&!el('aiWorkDialog').open&&el('libraryDialog').hidden,'other tools and menus are locked');
+ assert(!el('btHoverLayer').children.length&&!el('cardPanel').querySelector('.linked-hover'),'hover highlighting suspended');
+ assert(getComputedStyle(document.querySelector('.card[data-card="a"]')).borderColor===getComputedStyle(cardNode).borderColor,'selection emphasis temporarily neutral');
+
+ select('b',false,false,'box');sample(el('pic'),.2,.15);await picking;await BoxTranslations.flush();await wait(50);
+ assert(fixtureState.card_styles.a.background_color===first[0]&&fixtureState.card_styles.c.background_color===first[0]&&!fixtureState.card_styles.b,'click under existing box samples red source, captured two-page selection applied');
+ assert(!document.body.classList.contains('bt-page-color-picking')&&getComputedStyle(el('boxes')).visibility==='visible','paint restored after pick');
+ assert(getComputedStyle(fill('a')).backgroundColor==='rgb(208, 48, 32)'&&getComputedStyle(fill('a')).opacity==='0.75','color applies immediately and opacity preserved');
+ const normalFetch=window.fetch;let finishColorSave;
+ window.fetch=(url,options)=>url==='/box-translation-settings'&&JSON.parse(options.body).action==='edit_styles'?new Promise(resolve=>{finishColorSave=()=>resolve(normalFetch(url,options));}):normalFetch(url,options);
+ choose(['b']);picking=el('boxEyedropper').onclick();sample(el('pic'),.75,.2);await wait(40);
+ assert(finishColorSave&&BoxTranslations.pickingColor,'input lock remains until color save completes');
+ const lockedHosts=hostMessages.length;el('library').click();assert(hostMessages.length===lockedHosts,'tools remain locked while applying color');
+ finishColorSave();await picking;window.fetch=normalFetch;await BoxTranslations.flush();
+ assert(!BoxTranslations.pickingColor,'input unlocks after apply');
+ assert(fixtureState.card_styles.b.background_color===first[1],'different left-click point selects green from same page');
+ choose(['b']);picking=el('boxEyedropper').onclick();sample(el('secondPage'),.75,.2);await picking;await BoxTranslations.flush();
+ assert(fixtureState.card_styles.b.background_color===second[1],'second page clicked pixel uses its own source');
+ await BoxTranslations.reload();await wait(40);assert(getComputedStyle(fill('b')).backgroundColor==='rgb(18, 103, 171)','per-box color survives reload');
+ scale(1.25);await wait(60);el('canvas').scrollTop=80;await wait(30);
+ choose(['b']);picking=el('boxEyedropper').onclick();
+ const ir=el('secondPage').getBoundingClientRect(),cr=el('canvas').getBoundingClientRect();
+ const sx=(Math.max(ir.left,cr.left)+Math.min(ir.right,cr.right))/2,sy=(Math.max(ir.top,cr.top)+Math.min(ir.bottom,cr.bottom))/2;
+ const fx=(sx-ir.left)/ir.width,fy=(sy-ir.top)/ir.height;sample(el('secondPage'),fx,fy);await picking;await BoxTranslations.flush();
+ assert(fixtureState.card_styles.b.background_color===second[(fy>=.5?2:0)+(fx>=.5?1:0)],'zoom and scroll keep pixel mapping');
+ const saved=JSON.stringify(fixtureState.card_styles),hostCount=hostMessages.length;
+ for(const kind of ['key','right','blur']){
+  choose(['b']);picking=el('boxEyedropper').onclick();const sampler=document.querySelector('.bt-color-sampling');
+  if(kind==='blur')window.dispatchEvent(new Event('blur'));
+  else sampler.dispatchEvent(kind==='key'?new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}):new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  await picking;assert(!BoxTranslations.pickingColor&&!document.querySelector('.bt-color-sampling')&&!document.body.classList.contains('bt-page-color-picking')&&JSON.stringify(fixtureState.card_styles)===saved,'cancel keeps saved color: '+kind);
+ }
+ assert(hostMessages.length===hostCount,'Esc cancels picker without exiting app');
+ choose(['a']);picking=el('boxEyedropper').onclick();book.book='other';sample(el('secondPage'),fx,fy);await picking;book.book='fixture';assert(JSON.stringify(fixtureState.card_styles)===saved,'stale book result ignored');
+ assert(nativeCalls===0,'box menu bypasses native screen sampling');
+ fixtureState.mode='custom';fixtureState.custom_base=true;fixtureState.has_custom=true;fixtureState.cards={a:false};book.cards[0][1].translation='';await BoxTranslations.reload();await wait(50);
+ assert(!fill('a')&&!fill('b')&&fill('c'),'hidden or empty subtitle still suppresses fill');
+ choose(['a']);assert(visible(el('boxTranslationToggle'))&&visible(el('boxEyedropper')),'hidden subtitle box retains restore and picker');await el('boxTranslationToggle').onclick();await BoxTranslations.flush();await wait(50);assert(fill('a'),'restore eye still works');
+ select('a',false);document.querySelector('.card[data-card="a"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));assert(!/책갈피/.test(el('cardContext').textContent),'card context contains no bookmark entries');
+ select(null,false);el('canvas').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:1,clientY:1}));assert(el('boxContext').dataset.scope==='background'&&visible(el('bookmarkAdd'))&&visible(el('bookmarkList'))&&!visible(el('boxEyedropper')),'background has bookmark add/list, no picker');
+ const adds=requests.filter(r=>r.route==='bookmark-add').length;await el('bookmarkAdd').onclick();assert(requests.filter(r=>r.route==='bookmark-add').length===adds+1,'background bookmark adds current page');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: actual multicolor pixels, left clicks, source under overlays, captured selections, second page, zoom/scroll, immediate persisted color, cancel/stale guards, opacity, bookmark menu placement</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');});

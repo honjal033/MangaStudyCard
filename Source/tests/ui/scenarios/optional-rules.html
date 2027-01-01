@@ -1,0 +1,18 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',refs:['1.svg'],page:0,view:{},cards:{0:[{id:'a',original:'source',translation:'높은 놈은 대개 높은 곳에 있는 법이지.',bbox:[150,200,240,240],iw:1000,ih:1400}]}};
+ show();await el('pic').decode();size();await BoxTranslations.reload();await frame();
+ assert(!el('btShortAdjustmentsRow').hidden&&el('btShortAdjustments').checked,'single optional checkbox for global horizontal mode');
+ el('btShortAdjustments').click();await BoxTranslations.flush();assert(fixtureState.style.horizontal_short_adjustments===false,'global checkbox saves off');
+ el('btDirection').value='vertical-rl';el('btDirection').dispatchEvent(new Event('change'));await BoxTranslations.flush();assert(el('btShortAdjustmentsRow').hidden,'global vertical hides horizontal correction');
+ el('btDirection').value='horizontal-tb';el('btDirection').dispatchEvent(new Event('change'));await BoxTranslations.flush();assert(!el('btShortAdjustmentsRow').hidden&&!el('btShortAdjustments').checked,'horizontal restores checkbox value');
+ await BoxTranslations.startEdit(['a']);await frame();assert(!el('btLocalShortAdjustmentsRow').hidden&&!el('btLocalShortAdjustments').checked,'local checkbox inherits off');
+ el('btLocalShortAdjustments').click();await BoxTranslations.flush();assert(fixtureState.card_styles.a.horizontal_short_adjustments===true,'local override saves');
+ document.querySelector('[data-select="btLocalDirection"][data-value="vertical-lr"]').click();await BoxTranslations.flush();assert(el('btLocalShortAdjustmentsRow').hidden,'local vertical hides checkbox');
+ document.querySelector('[data-select="btLocalDirection"][data-value="horizontal-tb"]').click();await BoxTranslations.flush();assert(!el('btLocalShortAdjustmentsRow').hidden&&el('btLocalShortAdjustments').checked,'local horizontal retains override');
+ await BoxTranslations.reload();assert(el('btLocalShortAdjustments').checked,'option survives reload');
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: one horizontal-only checkbox, global/local autosave, direction switching, inheritance and reload</pre>';
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

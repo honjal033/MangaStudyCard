@@ -1,0 +1,32 @@
+<script>
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),frame=()=>new Promise(requestAnimationFrame),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);await showLibrary();
+ const card={id:'a',original:'日本語の文章です。',reading:'니혼고노 분쇼데스',translation:'높은 놈은 대개 높은 곳에 있는 법이지.',bbox:[200,200,200,250],iw:1000,ih:1400};
+ book={book:'fixture',title:'Test',series:'Test',volume:'1',source_language:'ja',target_language:'ko',refs:['1.svg'],page:0,view:{},cards:{0:[card]}};
+ show();await el('pic').decode();size();await BoxTranslations.reload();await frame();await frame();
+ const text=()=>document.querySelector('.box[data-card="a"] .box-translation-text');
+ assert(text().dataset.arrangement==='ko','Korean rules applied by displayed language');
+ await el('boxTranslationSettings').onclick();await el('btRulesSettings').onclick();
+ const panel=el('btRulesDialog');assert(panel.open&&panel.querySelector('h3').textContent.includes('ko · 한국어'),'Korean profile heading');
+ assert(!/[1-5](?:[·ㆍ][1-5])*번/.test(panel.textContent+el('btShortAdjustmentsRow').textContent+el('btLocalShortAdjustmentsRow').textContent),'rule ordinals removed');
+ assert(panel.querySelectorAll('svg[role="img"]').length===7,'every rule and fixed guidance has a visual example');
+ for(const svg of panel.querySelectorAll('svg'))assert(svg.getAttribute('aria-label')&&svg.querySelector('title')&&svg.getBoundingClientRect().width>200,'accessible visible vector example');
+ const scroll=panel.querySelector('.bt-rule-scroll'),close=el('btRulesClose').getBoundingClientRect().top,footer=panel.querySelector('footer').getBoundingClientRect().top;
+ scroll.scrollTop=scroll.scrollHeight;await frame();assert(Math.abs(el('btRulesClose').getBoundingClientRect().top-close)<1&&Math.abs(panel.querySelector('footer').getBoundingClientRect().top-footer)<1,'only descriptions scroll, close and scope remain fixed');
+ const before=structuredClone(fixtureState.style);el('btRule_horizontal_merge_short').click();await BoxTranslations.flush();assert(fixtureState.style.horizontal_merge_short===false,'Korean preference saved');
+ panel.close();el('btClose').click();book.target_language='en';card.translation='I am ready to read this book.';await BoxTranslations.reload();await frame();await frame();
+ assert(text().dataset.arrangement==='basic'&&text().dataset.arrangementLanguage==='en'&&text().textContent===card.translation,'English uses basic wrapping without Korean word binding or added line breaks');
+ assert(getComputedStyle(text()).whiteSpace==='pre-wrap'&&getComputedStyle(text()).textAlign==='center','basic wrapping retains chosen alignment');
+ assert(el('btRulesSettings').hidden&&el('btShortAdjustmentsRow').hidden,'no unimplemented English rules offered');
+ await ReaderApp.subtitleOptions.openRules('global');assert(!panel.open,'direct opening also refuses unavailable rules');
+ await BoxTranslations.startEdit(['a']);assert(el('btLocalRulesSettings').hidden&&el('btLocalShortAdjustmentsRow').hidden,'English local editor hides Korean rules');BoxTranslations.endEdit();
+ fixtureState.style.field='original';await BoxTranslations.reload();await frame();await frame();assert(text().dataset.arrangementLanguage==='ja'&&text().dataset.arrangement==='basic'&&text().textContent===card.original,'Japanese original uses basic alignment');
+ fixtureState.style.direction='vertical-rl';await BoxTranslations.reload();await frame();await frame();assert(text().dataset.arrangement==='basic'&&text().style.height&&getComputedStyle(text()).writingMode==='vertical-rl','basic vertical reading is available without Korean taper rules');
+ fixtureState.style.direction='horizontal-tb';fixtureState.style.field='translation';book.target_language='ko';card.translation='높은 놈은 대개 높은 곳에 있는 법이지.';await BoxTranslations.reload();await frame();await frame();
+ assert(text().dataset.arrangement==='ko'&&fixtureState.style.horizontal_merge_short===false,'returning to Korean preserves its settings');
+ fixtureState.style.field='reading';await BoxTranslations.reload();await frame();assert(text().dataset.arrangementLanguage==='ko','Hangul reading uses Korean target profile');
+ fixtureState.style={...before};await BoxTranslations.reload();await el('boxTranslationSettings').onclick();await el('btRulesSettings').onclick();scroll.scrollTop=0;await frame();await frame();
+ assert(!testErrors.length,testErrors.join('; '));const result=document.createElement('pre');result.id='test-result';result.hidden=true;result.textContent='PASS: unnumbered Korean rule examples, fixed header/footer, English/Japanese basic alignment and language-switch preservation';document.body.append(result);
+})().catch(e=>{const out=document.createElement('pre');out.id='test-result';out.textContent='FAIL: '+e.stack+'\n'+testErrors.join('\n');document.body.replaceChildren(out);});
+</script>

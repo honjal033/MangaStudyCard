@@ -1,0 +1,18 @@
+<script>
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
+(async()=>{
+ await wait(100);
+ const pairs=[['renameDialog','saveRename','cancelRename'],['mangaFoldersDialog','saveMangaFolders','closeMangaFolders'],['engineDialog','#engineForm .dialog-actions button','closeEngine'],['textExportDialog','saveText','cancelText'],['pageShiftDialog','shiftApply','shiftClose'],['shortcutsDialog','shortcutSave','closeShortcuts'],['ocrSetupDialog','ocrSetupStart','ocrSetupCancel'],['translationSetupDialog','translationSetupStart','translationSetupCancel'],['aiWorkDialog','aiWorkStart','aiWorkCancel']];
+ for(const [,confirmId,cancelId] of pairs){
+  const confirmButton=confirmId.startsWith('#')?document.querySelector(confirmId):el(confirmId),cancelButton=el(cancelId),dialog=confirmButton.closest('dialog');
+  const work=confirmId==='aiWorkStart';
+  assert((work?confirmButton.textContent.includes('실행'):confirmButton.textContent==='확인')&&cancelButton.textContent==='취소','consistent labels '+confirmId);
+  const section=confirmButton.closest('section');if(section)section.hidden=false;
+  dialog.showModal();await wait(10);
+  const a=(work?el('aiWorkSave'):confirmButton).getBoundingClientRect(),b=cancelButton.getBoundingClientRect(),parent=confirmButton.parentElement.getBoundingClientRect();
+  assert(a.width&&b.width&&Math.abs(a.top-b.top)<3&&Math.abs(a.left-parent.left)<3&&Math.abs(b.right-parent.right)<3,'left confirm / far-right cancel '+confirmId);
+  dialog.close();
+ }
+ assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: dialogs have Confirm at left and Cancel at far right</pre>';
+})().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack;});
+</script>
