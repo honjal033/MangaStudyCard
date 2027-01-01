@@ -32,7 +32,32 @@ class TranslationJobs:
         if not self.config_path.exists():
             return dict(name='로컬 모델', model='', executable='', model_folder=str(self.reader.APP / 'Models'),
                         context_size=8192, max_tokens=2048, temperature=0.2, batch_size=1, lora='', extra_args=[])
-        return json.loads(self.config_path.read_text("utf-8-sig"))
+        config = json.loads(self.config_path.read_text("utf-8-sig"))
+        # Older engine settings resolved relative paths from the JSON directory.
+        base = self.reader.APP if config.get('path_base') == 'app' else self.config_path.parent
+        def expand(value):
+            return str((base / value).resolve())
+        return self._map_paths(config, expand)
+
+    @staticmethod
+    def _map_paths(config, convert):
+        mapped = config.copy()
+        for key in ('model', 'model_folder', 'executable', 'lora'):
+            if config.get(key):
+                mapped[key] = convert(config[key])
+        if 'model_executables' in config:
+            mapped['model_executables'] = {
+                os.path.normcase(convert(model)): convert(exe)
+                for model, exe in config['model_executables'].items() if model and exe
+            }
+        return mapped
+
+    def _portable_settings(self, config):
+        root = self.reader.APP.resolve()
+        def portable(value):
+            path = self.configured_path(value)
+            return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
+        return dict(self._map_paths(config, portable), path_base='app')
 
     def lora_options(self):
         options = []
@@ -56,8 +81,7 @@ class TranslationJobs:
         return options
 
     def configured_path(self, value):
-        path = Path(value)
-        return (self.config_path.parent / path).resolve()
+        return (self.reader.APP / value).resolve()
 
     def model_options(self, folder):
         root = self.configured_path(folder)
@@ -120,7 +144,7 @@ class TranslationJobs:
         executables[os.path.normcase(resolved['model'])] = config['executable']
         self.config_path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.config_path.with_suffix(".tmp")
-        temp.write_text(json.dumps(config, ensure_ascii=False, indent=2), "utf-8")
+        temp.write_text(json.dumps(self._portable_settings(config), ensure_ascii=False, indent=2), "utf-8")
         temp.replace(self.config_path)
         return config
 

@@ -35,6 +35,7 @@ for(const [menuId,buttonId] of [['toolsDialog','toolsButton']]){
   menu.showModal();compactMenuSeparators(menu);positionTools(menuId,buttonId);button.setAttribute('aria-expanded','true');
  };
  menu.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
+ menu.addEventListener('toggle',()=>{if(menu.open)positionTools(menuId,buttonId);},true);
  menu.addEventListener('click',event=>{
   const r=menu.getBoundingClientRect();
   if(event.target===menu&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom))menu.close();

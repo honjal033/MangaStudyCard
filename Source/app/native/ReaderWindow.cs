@@ -184,7 +184,7 @@ public sealed class ReaderWindow : Form
     public ReaderWindow(string path)
     {
         initialPath = path;
-        Text = "Manga Study Card";
+        Text = "Manga Study Card · " + ReleaseInfo.DisplayVersion;
         Width = 1280;
         Height = 860;
         StartPosition = FormStartPosition.CenterScreen;

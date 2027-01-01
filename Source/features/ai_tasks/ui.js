@@ -524,6 +524,13 @@ const correctionBook=()=>snapshot?.book||app.session.el('aiCorrectionBook').valu
 app.session.el('aiCommonCorrections').onclick=()=>app.imports.host.postMessage('corrections:common:'+correctionBook());
 app.session.el('aiCorrections').onclick=()=>app.imports.host.postMessage('corrections:'+correctionBook());
 app.session.el('aiEngineSettings').onclick=()=>app.session.el('aiWorkForm').elements.engine.value==='xai'?openSettings():app.session.el('translationSettings').onclick();
+app.session.el('toolsLocalEngine').onclick=()=>app.session.el('translationSettings').click();
+for(const [id,provider] of [['toolsOpenAI','openai'],['toolsGrok','xai']]){
+ app.session.el(id).onclick=()=>{
+  app.session.el('toolsDialog').close();
+  return openSettings(provider);
+ };
+}
 const keyMode=app.session.el('apiKeyMode'),keyPath=app.session.el('apiKeyPath');
 let activeKeyPath='',activeKeySaved=false;
 const customKeyPaths=new Map();

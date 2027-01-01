@@ -8,6 +8,36 @@ import unittest
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_model_and_per_model_executable_follow_moved_app(self):
+        from pathlib import Path
+        from types import SimpleNamespace
+        from features.translation.jobs import TranslationJobs
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            app = root / 'Viewer'
+            models = app / 'Models'
+            models.mkdir(parents=True)
+            external = root / 'external.exe'
+            for path in (models/'a.gguf', models/'b.gguf', app/'engine.exe', external):
+                path.touch()
+            jobs = TranslationJobs(SimpleNamespace(APP=app, CONFIG=app/'Configs'))
+            jobs.config_path.parent.mkdir()
+            jobs.config_path.write_text(json.dumps(dict(name='a', model='../Models/a.gguf',
+                executable='../engine.exe', model_folder='../Models')))
+            self.assertEqual(jobs.resolve_config(jobs.settings())['model'], str(models/'a.gguf'))
+            jobs.configure(dict(name='b', model=str(models/'b.gguf'), executable=str(external)))
+            saved = json.loads(jobs.config_path.read_text('utf-8'))
+            self.assertEqual(saved['model'], str(Path('Models/b.gguf')))
+            self.assertEqual(saved['model_folder'], 'Models')
+            self.assertEqual(saved['executable'], str(external))
+            self.assertNotIn(str(app).lower(), str(saved).replace('\\\\','\\').lower())
+            moved = app.rename(root / '이동 후')
+            jobs = TranslationJobs(SimpleNamespace(APP=moved, CONFIG=moved/'Configs'))
+            self.assertEqual(len(jobs.settings_for_ui()['models']), 2)
+            self.assertEqual(jobs.resolve_config(jobs.settings())['executable'], str(external))
+            other = jobs.local_config(str(moved/'Models/a.gguf'))
+            self.assertEqual(jobs.resolve_config(other)['executable'], str(moved/'engine.exe'))
+
     def test_portable_storage_and_installation_override(self):
         from pathlib import Path
         from unittest.mock import patch

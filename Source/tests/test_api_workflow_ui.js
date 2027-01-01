@@ -355,5 +355,14 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error
  assert(hostMessages.at(-1)==='progress-ocr','reopen extraction progress');
  await extraction;
  assert(book.page===1&&!ReaderApp.ocr.running,'completion keeps the new reading page');
+ for(const [id,provider] of [['toolsOpenAI','openai'],['toolsGrok','xai']]){
+  el('toolsButton').click();
+  await el(id).onclick();
+  assert(!el('toolsDialog').open&&el('apiSettingsDialog').open&&calls.at(-1).args.provider===provider,'settings shortcut '+provider);
+  await el('apiSettingsClose').onclick();
+ }
+ el('toolsButton').click();el('toolsLocalEngine').click();await wait(50);
+ assert(el('engineDialog').open&&!el('toolsDialog').open,'local model settings shortcut');
+ el('closeEngine').click();
  assert(!testErrors.length,testErrors.join('; '));document.body.innerHTML='<pre id="test-result">PASS: unified task checkboxes, scopes/new card IDs, extract then translate, cancel/failure stop, Grok shortcut/key/model settings, secret input clearing and save failure</pre>';
 })().catch(error=>{document.body.innerHTML='<pre id="test-result"></pre>';el('test-result').textContent='FAIL: '+error.stack+'\n'+testErrors.join('\n');});

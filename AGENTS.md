@@ -1,5 +1,9 @@
 # Manga Study Card 작업 지침
 
+## 작업 위치와 백업
+
+- 기본 작업은 로컬 앱 폴더에서 한다. GitHub는 백업과 업로드 용도로만 사용하며 사용자가 명시적으로 요청할 때만 업로드한다.
+
 ## 코드 수정 전
 
 - 실제 앱은 `E:/LocalAI/Apps/MangaStudyCard`, 소스는 `Source/`다.
