@@ -14,7 +14,7 @@ def storage_paths(app):
         paths = json.loads(file.read_text('utf-8-sig'))
     except FileNotFoundError:
         return defaults
-    if Path(paths['app']) != app:
+    if app not in (Path(paths['app']), Path(paths.get('portable', paths['app']))):
         return defaults
     data, config = Path(paths['data']), Path(paths['config'])
     if not data.is_absolute() or not config.is_absolute():

@@ -19,4 +19,6 @@ __pycache__/
 /Data/
 /Configs/
 /Models/
+/Engines/
+/Temp/
 *.gguf

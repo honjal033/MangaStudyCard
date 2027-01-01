@@ -58,6 +58,7 @@ app.installers.install_spread_settings(app);
 app.installers.install_keyboard_shortcuts(app);
 app.installers.install_canvas_selection(app);
 app.installers.install_ai_workflow(app);
+app.models.mount();
 app.cardApi.mount();
 window.dispatchEvent(new Event("reader-ready"));
 })(ReaderApp);

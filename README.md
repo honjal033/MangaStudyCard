@@ -2,6 +2,12 @@
 
 Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입니다. `MangaStudyCard.exe`를 실행한 뒤 만화 목록의 `폴더 설정`에서 만화가 있는 폴더를 선택하세요.
 
+## 베타 0.1 포터블
+
+릴리스에서 Windows x64 포터블 ZIP을 받고 쓰기 가능한 경로에 압축을 푼다. WebView2 Runtime이 필요하다. Python과 음역 사전이 포함되며 시작할 때 모델을 내려받지 않는다.
+
+**설정 → AI 번역 → 모델 설치**에서 일본어 Manga OCR, 영어 PaddleOCR, DNA 3.0 9B Q4_K_M을 선택해 설치할 수 있다. 설치에는 인터넷 연결이 필요하다. OCR 공용 파일은 한 번만 받는다. 로컬 번역은 DNA와 CPU용 llama.cpp를 추천하며, 다른 GGUF와 실행기를 지정할 수 있다. CLI는 별도로 설치하고 로그인한다. Codex 외에는 실제 번역 미검증 상태다.
+
 ## 실행과 코드 위치
 
 - 실행 파일은 Windows 창을 열고 `Runtime/reader.py` → `Source/reader.py`로 소스를 실행합니다.

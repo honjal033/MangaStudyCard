@@ -5,6 +5,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error
  const calls=[],oldFetch=window.fetch;let savedKey=false,failSave=false,cliReady=false;const cliChecks=[];
  const openai={key_saved:false,model:'gpt-5.3-codex',provider:'openai',base_url:'https://api.openai.com/v1'};
  window.fetch=async(url,options)=>{
+  if(url==='/model-install')return Response.json({sizes:{ja:400000000,en:0,dna:5800000000},running:false});
   if(url==='/translation-settings')return Response.json({name:'DNA 9B',active_model_path:'/models/dna.gguf',models:[{name:'dna.gguf',path:'/models/dna.gguf'},{name:'other.gguf',path:'/models/other.gguf'}]});
   if(url==='/translation-cli-ready'){
    const args=JSON.parse(options.body);cliChecks.push(args);
@@ -32,6 +33,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error
  function chooseOcrModel(model){el('aiOcrModel').value=model;el('aiOcrModel').dispatchEvent(new Event('change',{bubbles:true}));}
  function chooseProvider(provider){el('aiApiProvider').value=provider;el('aiApiProvider').dispatchEvent(new Event('change',{bubbles:true}));}
  const openApi=()=>{el('aiToolsButton').click();el('aiDoOcr').checked=false;form.elements.engine.value='xai';form.onchange();};
+ el('toolsButton').click();el('toolsModels').click();await wait(20);
+ const installDialog=document.querySelector('dialog[open]');
+ const picker=installDialog.querySelector('select');
+ assert(picker.value==='dna'&&picker.title.includes('RAM')&&installDialog.textContent.includes('5.80 GB'),'DNA default recommendation and requirements');
+ picker.value='ja';picker.onchange();
+ assert(picker.title.includes('일본어')&&installDialog.textContent.includes('400 MB'),'OCR install requirements');
+ installDialog.close();
  el('aiToolsButton').click();assert(el('aiWorkDialog').open&&el('aiDoOcr').checked&&el('aiDoTranslation').checked,'unified defaults both checked');
  assert(!calls.length&&!sequence.length,'opening does not call provider or start work');
  assert(!el('aiOcrModelRow').hidden&&el('aiOcrModel').value==='ja','legacy book defaults to Japanese OCR');
@@ -116,7 +124,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error
  cliReady=true;ocrResult={errors:[],result_cards:[],cancelled:false};await submit();
  assert(cliChecks.length===2&&sequence[1][1].engine==='codex','successful CLI check runs selected Codex translation');sequence.length=0;
  startTranslation();form.elements.engine.value='cli';el('aiCliEngine').value='grok';form.onchange();
- assert(!el('aiGrokPathRow').hidden&&el('aiCliNotice').textContent.includes('xAI'),'Grok exposes optional portable executable path');
+ assert(el('aiCliNotice').textContent.includes('Codex 외')&&el('aiCliEngine').title.includes('로그인')&&!el('aiGrokPathRow').hidden&&el('aiCliNotice').textContent.includes('xAI'),'Grok exposes optional portable executable path');
  await submit();assert(!sequence.length&&el('aiWorkError').textContent.includes('실행 파일'),'missing Grok install leaves the work dialog open');
  el('aiGrokExecutable').value='C:/portable/grok.exe';await submit();
  assert(cliChecks.at(-1).grok_executable==='C:/portable/grok.exe'&&sequence[0][1].engine==='grok'&&sequence[0][1].grok_executable==='C:/portable/grok.exe','portable Grok is chosen for preflight and actual translation');sequence.length=0;

@@ -7,6 +7,7 @@
   "ui/chrome.js",
   "core/api.js",
   "features/ai_tasks/records.js",
+  "features/ai_tasks/models.js",
   "core/history.js",
   "features/cards/document.js",
   "features/library/import.js",

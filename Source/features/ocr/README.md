@@ -16,7 +16,7 @@ regions.py는 원본 페이지 읽기와 카드 좌표의 해상도 변환을 �
 
 영어 모델로 추출을 시작하면 해당 작품의 원문 언어를 영어(`en`), 번역 언어를 한국어(`ko`)로 맞춘다. 페이지 구간이나 박스 한 개만 추출해도 언어 설정은 작품 단위로 저장된다. 언어를 바꿀 때는 공용 언어 전환 기능으로 유지되는 카드의 기존 언어별 내용을 보존한다.
 
-영어 모델은 기존 만화 텍스트 검출기로 줄을 찾고 PP-OCRv5 모바일 인식기로 읽는다. 실행 시 모델은 앱의 `OCR/Models/en_PP-OCRv5_mobile_rec/`에서 불러온다. 배포 시 이 폴더의 모델·설정과 `LICENSE.txt`를 함께 포함한다. [공식 모델 원본](https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors/tree/e4abce2bbd335f6c3eda0507b7f8e8abd5af3419)
+영어 모델은 기존 만화 텍스트 검출기로 줄을 찾고 PP-OCRv5 모바일 인식기로 읽는다. 실행 시 모델은 앱의 `OCR/Models/en_PP-OCRv5_mobile_rec/`에서 불러온다. 배포본에는 `LICENSE.txt`를 포함하며 설정의 모델 설치에서 모델과 구성 파일을 내려받는다. [공식 모델 원본](https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors/tree/e4abce2bbd335f6c3eda0507b7f8e8abd5af3419)
 
 ## 화면과 요청의 위치
 

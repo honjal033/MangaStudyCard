@@ -1,0 +1,121 @@
+[
+  {
+    "group": "en",
+    "path": "en_PP-OCRv5_mobile_rec/config.json",
+    "size": 2086,
+    "sha256": "be52e23a259dc4838322115ee4c8f59197ce136a1aa0bd96574122b84f1fa4b7",
+    "url": "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors/resolve/e4abce2bbd335f6c3eda0507b7f8e8abd5af3419/config.json"
+  },
+  {
+    "group": "en",
+    "path": "en_PP-OCRv5_mobile_rec/model.safetensors",
+    "size": 22465008,
+    "sha256": "9dab63fb9b819082f3f06e889a3af56dc2c27155d46d8409659c869a2aece2bc",
+    "url": "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors/resolve/e4abce2bbd335f6c3eda0507b7f8e8abd5af3419/model.safetensors"
+  },
+  {
+    "group": "en",
+    "path": "en_PP-OCRv5_mobile_rec/preprocessor_config.json",
+    "size": 4805,
+    "sha256": "66db0fbb4e009096e9a766845646dc34c3186892a1b76637dab2cb75a91edd4c",
+    "url": "https://huggingface.co/PaddlePaddle/en_PP-OCRv5_mobile_rec_safetensors/resolve/e4abce2bbd335f6c3eda0507b7f8e8abd5af3419/preprocessor_config.json"
+  },
+  {
+    "group": "shared",
+    "path": "manga-ocr/comictextdetector.pt",
+    "size": 79948869,
+    "sha256": "1f90fa60aeeb1eb82e2ac1167a66bf139a8a61b8780acd351ead55268540cccb",
+    "url": "https://github.com/zyddnys/manga-image-translator/releases/download/beta-0.2.1/comictextdetector.pt"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/config.json",
+    "size": 77546,
+    "sha256": "8c0e395de8fa699daaac21aee33a4ba9bd1309cfbff03147813d2a025f39f349",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/config.json"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/preprocessor_config.json",
+    "size": 228,
+    "sha256": "af4eb4d79cf61b47010fc0bc9352ee967579c417423b4917188d809b7e048948",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/preprocessor_config.json"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/pytorch_model.bin",
+    "size": 444135475,
+    "sha256": "c63e0bb5b3ff798c5991de18a8e0956c7ee6d1563aca6729029815eda6f5c2eb",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/pytorch_model.bin"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/special_tokens_map.json",
+    "size": 112,
+    "sha256": "303df45a03609e4ead04bc3dc1536d0ab19b5358db685b6f3da123d05ec200e3",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/special_tokens_map.json"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/tokenizer_config.json",
+    "size": 486,
+    "sha256": "d775ad1deac162dc56b84e9b8638f95ed8a1f263d0f56f4f40834e26e205e266",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/tokenizer_config.json"
+  },
+  {
+    "group": "ja",
+    "path": "hub/models--kha-white--manga-ocr-base/snapshots/aa6573bd10b0d446cbf622e29c3e084914df9741/vocab.txt",
+    "size": 24072,
+    "sha256": "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d",
+    "url": "https://huggingface.co/kha-white/manga-ocr-base/resolve/aa6573bd10b0d446cbf622e29c3e084914df9741/vocab.txt"
+  },
+  {
+    "group": "runtime",
+    "path": "torch-2.7.1+cpu-cp312-cp312-win_amd64.whl",
+    "size": 215985616,
+    "sha256": "0bc887068772233f532b51a3e8c8cfc682ae62bef74bf4e0c53526c8b9e4138f",
+    "url": "https://download.pytorch.org/whl/cpu/torch-2.7.1%2Bcpu-cp312-cp312-win_amd64.whl"
+  },
+  {
+    "group": "runtime",
+    "path": "torchvision-0.22.1+cpu-cp312-cp312-win_amd64.whl",
+    "size": 1708135,
+    "sha256": "433cb4dbced7291f17064cea08ac1e5aebd02ec190e1c207d117ad62a8961f2b",
+    "url": "https://download.pytorch.org/whl/cpu/torchvision-0.22.1%2Bcpu-cp312-cp312-win_amd64.whl"
+  },
+  {
+    "group": "runtime",
+    "path": "opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/b2/40/e8c3938d34f22e629a7c599482360b1cadebc22b3c5b25bbbdccded52624/opencv_python-5.1.0.95-cp37-abi3-win_amd64.whl",
+    "size": 47965460,
+    "sha256": "ab505983b1c1e21e89b5c43bf59cccc805b8aa7981f4385a17812efa63ceccb9"
+  },
+  {
+    "group": "runtime",
+    "path": "scipy-1.18.1-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/39/e7/979fd14e75008623df31ba70d6bb144700f68feadcea042021c06a05bf82/scipy-1.18.1-cp312-cp312-win_amd64.whl",
+    "size": 36658278,
+    "sha256": "5e4d44984abc0020154ea81b247adeddcc3ac5527b975ff798bd1ba0adc513c2"
+  },
+  {
+    "group": "runtime",
+    "path": "numpy-2.5.5-cp312-cp312-win_amd64.whl",
+    "url": "https://files.pythonhosted.org/packages/d1/71/b1ce51834c21020d189332979d38ba7350eb6cd7ca8c8ec424a663b0ca6f/numpy-2.5.5-cp312-cp312-win_amd64.whl",
+    "size": 12580189,
+    "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30"
+  },
+  {
+    "group": "engine",
+    "path": "llama-b12478-bin-win-cpu-x64.zip",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12478/llama-b12478-bin-win-cpu-x64.zip",
+    "size": 25231970,
+    "sha256": "7cbda07b3c723270820274b8d43e2ff48a741af2932cf6fbd992130c2cb12239"
+  },
+  {
+    "group": "dna",
+    "path": "DNA3.0-9B/DNA3.0-9B.Q4_K_M.gguf",
+    "url": "https://huggingface.co/mradermacher/DNA3.0-9B-GGUF/resolve/e7c8cced5d1b339d03ae87d30a6b6e0fd0f9ea4a/DNA3.0-9B.Q4_K_M.gguf",
+    "size": 5780091072,
+    "sha256": "f23296b96aeb55e8eb8c6435ed1d0578ed3b80a9eb91e8aa2b42ae5a69e30c0e"
+  }
+]

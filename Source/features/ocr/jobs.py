@@ -8,6 +8,7 @@ import threading
 import unicodedata
 from pathlib import Path
 from features.ai_tasks.scope import page_range
+from features.ai_tasks.model_install import check_ocr
 from features.ai_tasks import resume, usage
 
 
@@ -72,6 +73,7 @@ class OcrJobs:
                     raise ValueError('언어가 변경되었습니다. 원문 추출 작업창을 다시 열어 주세요.')
                 if model == "auto":
                     model = "en" if language["source_language"] == "en" else "ja"
+                check_ocr(r.APP, model)
                 refs = json.loads(row[1])
                 page = int(args["page"])
                 if not 0 <= page < len(refs):

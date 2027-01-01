@@ -19,8 +19,11 @@ public sealed class ReaderWindow : Form
             string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MangaStudyCard", "paths.json");
             if (File.Exists(file)) {
                 var paths = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(File.ReadAllText(file));
-                if (String.Equals(root.TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(paths["app"]).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
-                    && Path.IsPathRooted(paths["data"])) return paths["data"];
+                foreach (string key in new [] { "app", "portable" }) {
+                    if (paths.ContainsKey(key) && String.Equals(root.TrimEnd(Path.DirectorySeparatorChar),
+                        Path.GetFullPath(paths[key]).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                        && Path.IsPathRooted(paths["data"])) return paths["data"];
+                }
             }
             return Path.Combine(root, "Data");
         }
@@ -226,9 +229,14 @@ public sealed class ReaderWindow : Form
     private async Task StartReader()
     {
         string runtime = Environment.GetEnvironmentVariable("MANGA_DEV_RUNTIME") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
-        var start = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), "-I reader.py --serve");
+        var start = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), "-I -B reader.py --serve");
         start.WorkingDirectory = Environment.GetEnvironmentVariable("MANGA_DEV_SOURCE") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Source");
         start.UseShellExecute = false;
+        string temporary = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp", "Runtime");
+        Directory.CreateDirectory(temporary);
+        start.EnvironmentVariables["TEMP"] = temporary;
+        start.EnvironmentVariables["TMP"] = temporary;
+        start.EnvironmentVariables["PYTHONDONTWRITEBYTECODE"] = "1";
         start.CreateNoWindow = true;
         start.RedirectStandardOutput = true;
         start.RedirectStandardError = true;

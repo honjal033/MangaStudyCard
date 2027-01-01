@@ -4,6 +4,7 @@ from core.settings_routes import handle_ui_settings
 from core.recovery import handle_recovery
 from features.ai_tasks.routes import handle_batch_start
 from features.ai_tasks.usage import handle_usage
+from features.ai_tasks.model_install import handle_models
 from features.cards.document_routes import handle_document
 from features.cards.page_alignment import handle_page_alignment
 from features.cards.routes import handle_card_file_info, handle_export_text, handle_import_study_card, handle_shift_card_pages
@@ -20,6 +21,7 @@ ROUTES = {
     '/diagnostics': handle_diagnostics,
     '/subtitle-recovery': handle_recovery,
     '/ai-usage': handle_usage,
+    '/model-install': handle_models,
     '/card-languages': handle_card_languages,
     '/card-file-info': handle_card_file_info,
     '/subtitle-preview': handle_document,

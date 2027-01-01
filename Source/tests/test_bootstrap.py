@@ -64,10 +64,11 @@ class BootstrapTests(unittest.TestCase):
             self.assertEqual(jobs.settings_for_ui()['active_model_path'], str(model))
             file = root / 'MangaStudyCard/paths.json'
             file.parent.mkdir()
-            file.write_text(json.dumps(dict(app=str(app.APP), data=str(root/'books'), config=str(root/'options'))))
+            file.write_text(json.dumps(dict(app=str(app.APP), data=str(root/'books'), config=str(root/'options'), portable=str(root/'Beta'))))
             custom = Application(app.ROOT, diagnostics)
             self.assertEqual(custom.DATA, root / 'books/library')
             self.assertEqual(custom.CONFIG, root / 'options')
+            self.assertEqual(Application(root/'Beta/Source', diagnostics).DATA, custom.DATA)
             self.assertEqual(Application(root/'Copy/Source', diagnostics).CONFIG, root/'Copy/Configs')
 
     def test_embedded_runtime_imports_and_initializes_without_models(self):

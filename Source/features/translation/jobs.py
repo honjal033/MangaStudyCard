@@ -30,8 +30,14 @@ class TranslationJobs:
 
     def settings(self):
         if not self.config_path.exists():
-            return dict(name='로컬 모델', model='', executable='', model_folder=str(self.reader.APP / 'Models'),
-                        context_size=8192, max_tokens=2048, temperature=0.2, batch_size=1, lora='', extra_args=[])
+            from features.ai_tasks.model_install import DNA, SERVER
+            model = self.reader.APP / 'Models' / DNA
+            server = self.reader.APP / SERVER
+            installed = model.is_file() and server.is_file()
+            return dict(name='DNA 3.0 9B · Q4_K_M' if installed else '로컬 모델',
+                        model=str(model) if installed else '', executable=str(server) if installed else '',
+                        model_folder=str(self.reader.APP / 'Models'),
+                        context_size=8192, max_tokens=2048, temperature=0.2, batch_size=1, lora='', extra_args=['--jinja', '--reasoning-budget', '0'] if installed else [])
         config = json.loads(self.config_path.read_text("utf-8-sig"))
         # Older engine settings resolved relative paths from the JSON directory.
         base = self.reader.APP if config.get('path_base') == 'app' else self.config_path.parent

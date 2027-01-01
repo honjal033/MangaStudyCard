@@ -25,6 +25,7 @@ const dialog=document.createElement('dialog');dialog.id='aiWorkDialog';dialog.cl
 <fieldset id="aiTaskSelection"><legend>작업 선택</legend><div class="ai-inline"><label><input type="checkbox" id="aiDoOcr" aria-controls="aiOcrModelRow">원문 추출</label><label><input type="checkbox" id="aiDoTranslation">번역</label></div>
 <div id="aiOcrModelRow" class="ai-engine-list" hidden><label>OCR 모델 <select id="aiOcrModel"><option value="ja">ja - Manga OCR</option><option value="en">en - PaddleOCR (PP-OCRv5 mobile)</option><option value="ai">AI 자동 판독 · 선택한 API / CLI</option><option value="auto" hidden>작품별 원문 언어에 맞춤</option></select></label>
  <div id="aiVisionPickers" hidden></div>
+ <button id="ocrInstall" type="button">OCR 모델 설치</button>
  <label id="aiPageModelRow">자동 판독 모델 <select id="aiPageModel"></select></label>
  <label id="aiPageCustomRow" hidden>자동 판독 모델 ID <input id="aiPageCustom" type="text" maxlength="160" autocomplete="off"></label>
 </div>
@@ -120,11 +121,12 @@ const localChoice=methods.querySelector('[value="local"]'),providerRow=field('ai
 function placeEnginePickers(vision,engine){
  // Share the actual controls so the visible choices always match the submitted job.
  if(vision&&methods.parentElement!==visionPickers){
-  visionPickers.append(methods,providerRow,cliRow);
+  visionPickers.append(methods,providerRow,cliRow,field('aiCliNotice'));
  }else if(!vision&&methods.parentElement===visionPickers){
   field('aiLocalEngines').before(methods);
   field('aiApiEngines').prepend(providerRow);
   field('aiCliEngines').prepend(cliRow);
+  field('aiCliEngines').append(field('aiCliNotice'));
  }
  visionPickers.hidden=!vision;
  methods.setAttribute('aria-label',vision?'자동 판독 방식':'번역 방식');
@@ -303,6 +305,7 @@ function sync(){
  if(resume)field('aiResumeHint').textContent=mismatch?'위에서 중단된 작업과 같은 종류를 선택하세요.':
   '현재 설정으로 미완료 페이지만 다시 요청합니다. 중단 당시 처리 중이던 쪽은 요금이 다시 발생할 수 있습니다.';
  app.session.el('aiOcrModelRow').hidden=!ocr;
+ field('ocrInstall').hidden=vision;
  field('aiOcrOptions').hidden=!ocr||cardless;
  field('aiTranslationOptions').hidden=!translation&&!vision;
  field('aiTranslationOptions').querySelector('legend').textContent=translation?'생성 항목':'AI 판독 설정';
@@ -321,7 +324,7 @@ function sync(){
  const textTranslation=translation&&translating;
  engineOptions.hidden=!textTranslation&&!vision;
  field('aiApiReread').closest('label').hidden=!textTranslation||vision;
- field('aiCliNotice').hidden=!textTranslation;
+ field('aiCliNotice').hidden=(!textTranslation&&!vision)||form.elements.engine.value!=='cli';
  field('aiCliEngines').nextElementSibling.hidden=!textTranslation;
  field('aiCorrections').hidden=!textTranslation;
  app.session.el('aiReadingOnlyNotice').hidden=vision||translating||!fields.includes('reading');
@@ -342,7 +345,9 @@ function sync(){
  app.session.el('aiGrokPathRow').hidden=!grok;
  const cliSelect=field('aiCliEngine');
  const vendor={codex:'OpenAI',grok:'xAI',antigravity:'Google',gemini:'Google',claude:'Anthropic'}[cliSelect.value];
- field('aiCliNotice').textContent=cliSelect.selectedOptions[0]?.textContent+' 설치와 로그인이 필요합니다. '+(vision?'이미지':'카드 원문')+' 및 작품 고유명사 교정문을 '+vendor+'로 전송합니다.';
+ const cliHelp='설치된 CLI를 PATH와 기본 설치 폴더에서 자동으로 찾습니다. 처음에는 해당 CLI에서 로그인해 주세요. 데스크톱 앱만 설치한 경우 CLI 설치가 필요할 수 있습니다. Codex 외의 CLI는 실제 번역을 테스트하지 않았습니다.';
+ cliSelect.title=cliHelp;
+ field('aiCliNotice').textContent=cliHelp+' '+(vision?'이미지':'카드 원문')+(textTranslation?' 및 작품 고유명사 교정문':'')+'을 '+vendor+'로 전송합니다.';
  app.session.el('aiApiNotice').hidden=engine!=='xai'||!textTranslation||vision;app.session.el('aiCommonCorrections').hidden=vision||engine!=='local'||!textTranslation;
  if(engine==='xai'){
   const reread=app.session.el('aiApiReread').checked;
