@@ -60,6 +60,7 @@ app.installers.install_canvas_selection(app);
 app.installers.install_ai_workflow(app);
 app.models.mount();
 app.updates.mount();
+app.viewerCache.mount();
 app.cardApi.mount();
 window.dispatchEvent(new Event("reader-ready"));
 })(ReaderApp);

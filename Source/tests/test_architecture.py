@@ -198,6 +198,16 @@ class ArchitectureTests(unittest.TestCase):
             self.assertEqual(json.loads(path.read_bytes()),dict(data,schema_version='1.1',converted=True))
             self.assertEqual(self.call('/load',dict(book=book))['book'],book)
 
+    def test_cache_threshold_persists_and_accepts_zero(self):
+        self.assertEqual(self.call('/ui-settings')['cache_limit_mb'], 200)
+        for limit in (350, 1, 0):
+            self.call('/ui-settings',dict(cache_limit_mb=limit))
+            self.assertEqual(self.call('/ui-settings')['cache_limit_mb'],limit)
+        for invalid in [-1, True, 1.5, '10', None, 2147483648]:
+            with self.assertRaises(urllib.error.HTTPError):
+                self.call('/ui-settings',dict(cache_limit_mb=invalid))
+        self.assertEqual(self.call('/ui-settings')['cache_limit_mb'],0)
+
     def test_ai_sizes_independent_of_model_selection(self):
         sizes=dict(base=26,minimum=19)
         self.call('/ui-settings',dict(ai_subtitle_sizes=sizes))

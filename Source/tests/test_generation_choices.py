@@ -30,7 +30,7 @@ class ChoiceTests(unittest.TestCase):
 
     def run_result(self,args,candidate):
         process=types.SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(json.dumps({'type':'result','cards':[candidate]})+'\n'),wait=lambda:0,poll=lambda:0)
-        with patch('translation_jobs.subprocess.Popen',return_value=process):self.r.TRANSLATOR.run(*args)
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=process):self.r.TRANSLATOR.run(*args)
 
     def test_overwrite_clears_stale_reading_and_note_only_on_approval(self):
         old=self.seed();state,args=self.captured(['translation'])

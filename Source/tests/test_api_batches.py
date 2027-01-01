@@ -262,7 +262,7 @@ class BatchApplicationTests(unittest.TestCase):
         self.assertEqual([target['id'] for target in args[3]], ['one'])
         event = dict(type='result', cards=[dict(id='one', translation='번역', note='새 주석', warnings=[])])
         process = types.SimpleNamespace(stdin=Mock(), stdout=io.StringIO(json.dumps(event)+'\n'), wait=lambda:0, poll=lambda:0)
-        with patch('translation_jobs.subprocess.Popen', return_value=process) as invoke:
+        with patch('features.ai_tasks.worker.subprocess.Popen', return_value=process) as invoke:
             manager.run(*args)
         self.assertEqual(Path(invoke.call_args.args[0][-1]).name, 'codex_cli.py')
         request = json.loads(process.stdin.write.call_args.args[0])
@@ -286,7 +286,7 @@ class BatchApplicationTests(unittest.TestCase):
         request,events=run(args[3],lambda *unused:reply([dict(id='b',translation='new b'),dict(id='a',translation='new a')]))
         self.assertEqual(request.call_count,1)
         process=types.SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(''.join(json.dumps(e)+'\n' for e in events)),wait=lambda:0,poll=lambda:0)
-        with patch('translation_jobs.subprocess.Popen',return_value=process):manager.run(*args)
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=process):manager.run(*args)
         saved=self.cards();self.assertEqual([c['translation'] for c in saved],['new a','old b','',''])
         for now,before in zip(saved,cards):
             for key in ('id','original','reading','note','bbox','extra'):self.assertEqual(now[key],before[key])

@@ -97,7 +97,7 @@ if '--selected-tools' in sys.argv:
 if '--comparison-close' in sys.argv:
     tests=scenario('comparison-close')
 
-if '--card-files' in sys.argv or '--spread-settings' in sys.argv or '--library-import' in sys.argv:
+if '--card-files' in sys.argv or '--spread-settings' in sys.argv or '--library-import' in sys.argv or '--lifecycle' in sys.argv:
     setup=setup.replace('window.hostMessages=[];',"window.hostCallbacks=[];window.hostMessages=[];").replace('addEventListener(){}','addEventListener(type,callback){hostCallbacks.push(callback);}')
 if '--card-files' in sys.argv:
     tests=scenario('card-files')

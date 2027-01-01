@@ -3,14 +3,13 @@ import json
 import math
 import os
 import secrets
-import subprocess
 import threading
 import unicodedata
 from pathlib import Path
 from core.worker_runtime import WorkerRuntime
 from features.ai_tasks.scope import page_range
 from features.ai_tasks.model_install import check_ocr, reading_available
-from features.ai_tasks import resume, usage
+from features.ai_tasks import resume, worker
 
 
 def normalize_ocr_text(text):
@@ -175,51 +174,32 @@ class OcrJobs:
 
     def run(self, book, request):
         r = self.reader
-        runtime = r.APP / "OCR"
-        env = dict(os.environ, HF_HOME=str(runtime / "Models"), HF_HUB_OFFLINE="1",
-                   TRANSFORMERS_OFFLINE="1", PYTHONIOENCODING="utf-8")
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", **WorkerRuntime(r.APP).ocr_environment())
         log_path = r.DATA / "ocr.log"
         try:
             with log_path.open("w", encoding="utf-8") as log:
-                proc = subprocess.Popen(WorkerRuntime(r.APP).command(r.ROOT / 'features/ocr/worker.py'),
-                                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
-                                        text=True, encoding="utf-8", env=env,
-                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                with self.lock:
-                    self.process = proc
-                    if self.cancelled:
-                        proc.terminate()
-                if not self.cancelled:
-                    proc.stdin.write(json.dumps(request) + "\n")
-                    proc.stdin.close()
-                    for line in proc.stdout:
-                        event = json.loads(line)
-                        if event.get('type')=='usage':
-                            usage.record(r,event)
-                            continue
+                proc = worker.start(self, 'features/ocr/worker.py', log, env)
+                for event in worker.events(self, proc, request):
+                    if event["type"] == "language" and request.get('detect_source'):
+                        self.select_source(book,request,event)
+                    elif event["type"] == "page":
+                        try:
+                            result_cards=self.commit(book, request, event)
+                            resume.complete(r,getattr(self,'resume_job',None),{event['page']})
+                            with self.lock:self.state['result_cards']=list(dict.fromkeys(self.state.get('result_cards',[])+(result_cards or [])))
+                        except Exception as exc:
+                            with self.lock:
+                                self.state["errors"].append(dict(page=event["page"], card=event.get("card"), message=str(exc)))
                         with self.lock:
-                            if self.cancelled:
-                                break
-                        if event["type"] == "language" and request.get('detect_source'):
-                            self.select_source(book,request,event)
-                        elif event["type"] == "page":
-                            try:
-                                result_cards=self.commit(book, request, event)
-                                resume.complete(r,getattr(self,'resume_job',None),{event['page']})
-                                with self.lock:self.state['result_cards']=list(dict.fromkeys(self.state.get('result_cards',[])+(result_cards or [])))
-                            except Exception as exc:
-                                with self.lock:
-                                    self.state["errors"].append(dict(page=event["page"], card=event.get("card"), message=str(exc)))
-                            with self.lock:
-                                self.state["completed"] += 1
-                                self.state["message"] = f'{event["page"]+1}페이지 처리 완료'
-                        elif event["type"] == "error":
-                            with self.lock:
-                                self.state["errors"].append(event)
-                                self.state["completed"] += 1
-                        else:
-                            with self.lock:
-                                self.state["message"] = event.get("message", "처리 중")
+                            self.state["completed"] += 1
+                            self.state["message"] = f'{event["page"]+1}페이지 처리 완료'
+                    elif event["type"] == "error":
+                        with self.lock:
+                            self.state["errors"].append(event)
+                            self.state["completed"] += 1
+                    else:
+                        with self.lock:
+                            self.state["message"] = event.get("message", "처리 중")
                 code = proc.wait()
                 if code and not self.cancelled:
                     raise RuntimeError("OCR 실행 실패. " + str(log_path) + " 로그를 확인해 주세요.")

@@ -61,7 +61,7 @@ class Diagnostics:
                                 ('Runtime/python.exe', runtime.python.relative_to(self.app).as_posix(),
                                  (runtime.packages / 'PIL').relative_to(self.app).as_posix(),
                                  (runtime.packages / 'fugashi').relative_to(self.app).as_posix(),
-                                 'MangaStudyCard.exe', 'WebView2Loader.dll')})
+                                 '../망가스튜디오.exe' if (self.app/'App.zip').is_file() else 'MangaStudyCard.exe', 'WebView2Loader.dll')})
 
     def report(self):
         for handler in self.logger.handlers:

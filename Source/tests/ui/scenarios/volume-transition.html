@@ -97,9 +97,9 @@ async function until(check){for(let i=0;i<60&&!check();i++)await wait(20);assert
  const abandoned=book;book={...make('v1'),page:0,view:single};show();delayList=null;releaseList();await wait(60);await pending;assert(book!==abandoned&&!dialog.open&&book.book==='v1','stale boundary request ignored after switching books');
 
  await display('v2',2);
- const updates=new BroadcastChannel('msc-shortcuts'),shortcutDialog=el('shortcutDialog');
+ const updates=new BroadcastChannel('msc-ui-settings'),shortcutDialog=el('shortcutDialog');
  const keys=id=>JSON.parse(el(id).dataset.tooltipKeys);
- fixtureUI.shortcut_bindings={next:['J'],prev:['K']};updates.postMessage('changed');
+ fixtureUI.shortcut_bindings={next:['J'],prev:['K']};updates.postMessage({shortcut_bindings:fixtureUI.shortcut_bindings});
  await until(()=>keys('next').includes('J'));
  assert(keys('next').includes('MouseForward')&&keys('prev').includes('MouseBack'),'keyboard-only settings retain mouse defaults');
  await ReaderShortcuts.open();
@@ -115,8 +115,8 @@ async function until(check){for(let i=0;i<60&&!check();i++)await wait(20);assert
  el('shortcutSave').click();await until(()=>!shortcutDialog.open);
  assert(fixtureUI.shortcut_bindings.next.join()==='J'&&fixtureUI.shortcut_bindings.prev.join()==='K','mouse remap preserves custom keyboard keys');
  mouseButton(3);await until(()=>book.page===3);mouseButton(4);await until(()=>book.page===2);
- const readCount=requests.length;updates.postMessage('changed');
- await until(()=>requests.slice(readCount).some(r=>r.route==='ui-settings'));await wait(20);
+ const readCount=requests.length;updates.postMessage({shortcut_bindings:fixtureUI.shortcut_bindings});
+ await wait(40);assert(!requests.slice(readCount).some(r=>r.route==='ui-settings'),'broadcast does not trigger another settings read');
  await ReaderShortcuts.open();
  assert(row('다음 페이지').querySelector('[aria-label="마우스 뒤로"]')&&row('이전 페이지').querySelector('[aria-label="마우스 앞으로"]'),'swapped mouse buttons survive reloading settings');
  row('다음 페이지').querySelector('[aria-label="마우스 뒤로"]').click();el('shortcutSave').click();await until(()=>!shortcutDialog.open);

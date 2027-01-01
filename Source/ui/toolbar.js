@@ -72,7 +72,6 @@ for(const [id,icon,label,tip] of [
 document.addEventListener('fullscreenchange',syncFullscreenIcon);
 },
 bindHints(){
-app.session.el('shortcutHelp').onclick=()=>{app.session.el('toolsDialog').close();app.session.el('shortcutDialog').showModal();};
 app.session.el('closeShortcuts').onclick=()=>app.session.el('shortcutDialog').close();
 for(const [ids,title] of [
  [['full'],'전체 화면 전환 · Esc / F11'],

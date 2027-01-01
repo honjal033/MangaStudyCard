@@ -214,7 +214,7 @@ class ImageJobTests(unittest.TestCase):
             for c in emit.call_args_list:
                 yield json.dumps(c.args[0])+'\n'
         proc.stdout=stdout()
-        with patch('translation_jobs.subprocess.Popen',return_value=proc),patch('urllib.request.build_opener',side_effect=AssertionError('real API')):
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=proc),patch('urllib.request.build_opener',side_effect=AssertionError('real API')):
             manager.run(*args)
         return manager.status()
 

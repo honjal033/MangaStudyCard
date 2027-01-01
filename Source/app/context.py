@@ -38,7 +38,7 @@ class Application:
         self.APP = self.ROOT.parent
         self.USER_DATA, self.CONFIG = storage_paths(self.APP)
         self.DATA = self.USER_DATA / 'library'
-        self.MODELS = Installer(self.APP)
+        self.MODELS = Installer(self.APP, lambda: self.TRANSLATOR.settings() if self.TRANSLATOR else {})
         self.UPDATES = Updates(self.APP, self.CONFIG)
         self.EXPORT = self.APP / 'study_card'
         self.EXT = {'.jpg', '.jpeg', '.png', '.webp'}

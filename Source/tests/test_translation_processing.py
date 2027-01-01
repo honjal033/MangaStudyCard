@@ -225,7 +225,7 @@ class ProcessingTests(unittest.TestCase):
             manager.state=dict(running=True,completed=0,errors=[])
             event=dict(type='result',cards=[dict(id='one',translation='오늘 학교에 가자.',warnings=['음역 실패: dictionary failed'])])
             process=types.SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(json.dumps(event)+'\n'),wait=lambda:0,poll=lambda:0)
-            with patch('translation_jobs.subprocess.Popen',return_value=process):
+            with patch('features.ai_tasks.worker.subprocess.Popen',return_value=process):
                 manager.run('book','job',{'name':'test'},[target])
             proposals=manager.proposals('book')
             self.assertEqual(len(proposals),1)
@@ -245,7 +245,7 @@ class ProcessingTests(unittest.TestCase):
                 conn.execute('update cards set body=?',(json.dumps([original]),))
             target['auto_apply']=True
             process=types.SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(json.dumps(event)+'\n'),wait=lambda:0,poll=lambda:0)
-            with patch('translation_jobs.subprocess.Popen',return_value=process):
+            with patch('features.ai_tasks.worker.subprocess.Popen',return_value=process):
                 manager.run('book','auto',{'name':'test'},[target])
             with closing(db()) as conn:
                 card=json.loads(conn.execute('select body from cards').fetchone()[0])[0]

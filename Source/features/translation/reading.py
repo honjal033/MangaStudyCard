@@ -1,6 +1,7 @@
 """Dictionary pronunciation to Korean learning transliteration (not translation)."""
 from functools import lru_cache
 import json
+from importlib.resources import files
 from pathlib import Path
 import unicodedata
 import re
@@ -62,7 +63,7 @@ def kana_to_hangul(text):
 
 @lru_cache(maxsize=1)
 def _reading_dictionary():
-    return json.loads(Path(__file__).with_name('reading-dictionary.json').read_text('utf-8-sig'))
+    return json.loads((files(__package__) / 'reading-dictionary.json').read_text('utf-8-sig'))
 
 
 def _series_key(value):

@@ -2,10 +2,13 @@
 import hashlib
 import json
 import re
+import zipfile
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if ROOT.is_file():
+    ROOT = zipfile.Path(ROOT)
 SCRIPTS = json.loads((ROOT / 'app/frontend.json').read_text('utf-8'))
 PUBLIC = {'/' + path: path for path in SCRIPTS}
 PUBLIC.update({'/ui/shell.css': 'ui/shell.css', '/features/subtitles/style.css': 'features/subtitles/style.css',
@@ -36,6 +39,8 @@ def render_shell(root, token):
     return shell.replace('<!-- scripts -->', scripts).replace('__TOKEN__', token)
 
 def resource(root, url, token):
+    if isinstance(ROOT, zipfile.Path):
+        root = ROOT
     if url == '/':
         return render_shell(root, token).encode(), 'text/html; charset=utf-8'
     if url.startswith('/app/reader-ui.'):

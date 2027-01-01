@@ -14,7 +14,7 @@ import time
 import urllib.request
 import zipfile
 
-CURRENT = 'v0.1.1'
+CURRENT = 'v0.1.2'
 REPO = 'honjal033/MangaStudyCard'
 API = f'https://api.github.com/repos/{REPO}/releases?per_page=100'
 TAG = re.compile(r'v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?')
@@ -24,6 +24,13 @@ ROOT_FILES = {'MangaStudyCard.exe', 'Microsoft.Web.WebView2.Core.dll',
 REQUIRED = {'MangaStudyCard.exe', 'Runtime/python.exe', 'Runtime/python312.dll',
             'Runtime/python312.zip', 'Runtime/python312._pth', 'Source/reader.py',
             'Source/app/updates.py', 'Source/reader.html', 'WebView2Loader.dll'}
+
+
+PACKED_EXE = '망가스튜디오.exe'
+PACKED_REQUIRED = {PACKED_EXE, 'System/App.zip', 'System/Runtime/python.exe',
+                   'System/Runtime/python312.dll', 'System/Runtime/python312._pth',
+                   'System/Runtime/python312.zip', 'System/Microsoft.Web.WebView2.Core.dll',
+                   'System/Microsoft.Web.WebView2.WinForms.dll', 'System/WebView2Loader.dll'}
 
 
 def version(tag):
@@ -72,10 +79,16 @@ def managed(name):
     return False
 
 
+def installation_root(root):
+    # The compact layout keeps the launcher one level above the private runtime.
+    return root.parent if (root/'App.zip').is_file() else root
+
+
 def validate(archive, digest, root, output=None):
     with archive.open('rb') as stream:
         if hashlib.file_digest(stream, 'sha256').hexdigest() != digest:
             raise ValueError('업데이트 파일의 SHA-256이 일치하지 않습니다.')
+    packed = (root / 'System/App.zip').is_file()
     seen = set()
     total = 0
     with zipfile.ZipFile(archive) as z:
@@ -84,7 +97,12 @@ def validate(archive, digest, root, output=None):
                 continue
             name = entry.filename.removeprefix('MangaStudyCard/')
             total += entry.file_size
-            if (name == entry.filename or not managed(name) or name.casefold() in seen
+            allowed = managed(name)
+            if packed:
+                sub = name.removeprefix('System/')
+                allowed = name == PACKED_EXE or (sub != name and
+                    (sub == 'App.zip' or (not sub.startswith('Source/') and managed(sub))))
+            if (name == entry.filename or not allowed or name.casefold() in seen
                     or total > 2**31 or any(not p or p.endswith((' ','.')) or ':' in p or '\\' in p
                                            or Path(p).is_reserved() for p in name.split('/'))
                     or (root/name).resolve() != root.resolve()/name):
@@ -95,7 +113,7 @@ def validate(archive, digest, root, output=None):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with z.open(entry) as src, path.open('xb') as dest:
                     shutil.copyfileobj(src, dest)
-        if not all(name.casefold() in seen for name in REQUIRED):
+        if not all(name.casefold() in seen for name in (PACKED_REQUIRED if packed else REQUIRED)):
             raise ValueError('필수 실행 파일이 없는 배포본입니다.')
 
 
@@ -108,6 +126,10 @@ def replace_files(root, fresh, backup):
             rel = source.relative_to(fresh)
             target = root / rel
             target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_file() and target.stat().st_size == source.stat().st_size:
+                with target.open('rb') as a, source.open('rb') as b:
+                    if hashlib.file_digest(a, 'sha256').digest() == hashlib.file_digest(b, 'sha256').digest():
+                        continue
             saved = backup / rel if target.exists() else None
             if saved:
                 saved.parent.mkdir(parents=True, exist_ok=True)
@@ -130,13 +152,14 @@ def apply(root, digest):
     archive = folder / 'portable.zip'
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
         fresh = Path(tmp)
-        validate(archive, digest, root, fresh)
+        destination = installation_root(root)
+        validate(archive, digest, destination, fresh)
         backup = folder/'previous'
         if backup.exists():
             if backup.resolve() != folder.resolve()/'previous':
                 raise ValueError('백업 폴더를 확인하세요.')
             shutil.rmtree(backup)
-        replace_files(root, fresh, backup)
+        replace_files(destination, fresh, backup)
     archive.unlink(missing_ok=True)
 
 
@@ -175,7 +198,7 @@ class Updates:
         if action=='startup':
             self.clear_runners()
         with self.lock:
-            if action=='setting' and not self.dev:
+            if action=='setting' and not self.dev and enabled != self.state['automatic']:
                 self.setting.parent.mkdir(parents=True,exist_ok=True)
                 tmp=self.setting.with_suffix('.tmp')
                 tmp.write_text(json.dumps(dict(automatic=enabled)), 'utf-8')
@@ -220,7 +243,7 @@ class Updates:
                         self.state['message']=f"다운로드 중 · {dest.tell()*100//release['size']}%"
             if part.stat().st_size!=release['size']:
                 raise ValueError('다운로드가 완료되지 않았습니다.')
-            validate(part,release['digest'],self.root)
+            validate(part,release['digest'],installation_root(self.root))
             part.replace(self.folder/'portable.zip')
             with self.lock:
                 self.state.update(phase='ready',message='파일 검증 완료',ready=release['digest'])
@@ -244,7 +267,8 @@ def handle_updates(app, handler, args):
 
 
 if __name__=='__main__':
-    root = Path(__file__).resolve().parents[2]
+    packed = Path(__file__).resolve().parents[1].is_file()
+    root = Path.cwd() if packed else Path(__file__).resolve().parents[2]
     pid, digest, restart = sys.argv[1:]
     try:
         kernel=ctypes.WinDLL('kernel32',use_last_error=True)
@@ -259,4 +283,5 @@ if __name__=='__main__':
     except Exception as error:
         ctypes.windll.user32.MessageBoxW(None,str(error),'Manga Study Card 업데이트 실패',0x10)
     if restart=='restart':
-        subprocess.Popen([str(root/'MangaStudyCard.exe')],cwd=root)
+        exe = root.parent/PACKED_EXE if packed else root/'MangaStudyCard.exe'
+        subprocess.Popen([str(exe)],cwd=exe.parent)

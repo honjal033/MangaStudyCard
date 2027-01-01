@@ -8,6 +8,41 @@ import unittest
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_shared_resources_are_scoped_to_personal_copy(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from core.worker_runtime import WorkerRuntime
+        from features.ai_tasks.model_install import Installer, dictionary_dir
+        from app.storage_paths import storage_paths
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, LOCALAPPDATA=tmp):
+            root = Path(tmp).resolve()
+            personal, clean = root/'개인용/System', root/'배포용/System'
+            for system in (personal, clean):
+                system.mkdir(parents=True)
+                (system/'App.zip').touch()
+            ocr = root/'개발자용/OCR'
+            packages = ocr/'Runtime/Lib/site-packages'
+            dic = packages/'unidic_lite'
+            profile = root/'MangaStudyCard/paths.json'
+            profile.parent.mkdir()
+            profile.write_text(json.dumps(dict(app=str(ocr.parent), portable=str(personal.parent),
+                data=str(root/'data'), config=str(root/'config'), portable_ocr=str(ocr),
+                portable_unidic=str(dic))), encoding='utf8')
+            self.assertEqual(storage_paths(personal), (root/'data', root/'config'))
+            self.assertEqual(storage_paths(clean), (clean/'Data', clean/'Configs'))
+            for group in ('ja','en','shared'):
+                self.assertEqual(WorkerRuntime(personal).ocr_folder(group), ocr/'Models')
+                self.assertEqual(WorkerRuntime(clean).ocr_folder(group), clean.parent/'Models/OCR'/group)
+            self.assertIn(packages, WorkerRuntime(personal).import_paths())
+            self.assertNotIn(packages, WorkerRuntime(clean).import_paths())
+            self.assertEqual(dictionary_dir(personal), dic)
+            self.assertFalse(Installer(clean).status()['shared'])
+            for model in ('ja','en','unidic'):
+                with self.assertRaisesRegex(ValueError, '공유'):
+                    Installer(personal).start(model)
+            self.assertFalse(ocr.exists())
+            self.assertFalse((personal.parent/'Models').exists())
+
     def test_shared_worker_python_reads_app_paths_with_spaces(self):
         from core.worker_runtime import WorkerRuntime
         from pathlib import Path

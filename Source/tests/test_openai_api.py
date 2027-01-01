@@ -247,7 +247,7 @@ class OpenAIJobTests(unittest.TestCase):
         request.assert_called_once()
         events=''.join(json.dumps(c.args[0])+'\n' for c in emit.call_args_list)
         proc=types.SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(events),wait=lambda:0,poll=lambda:0)
-        with patch('translation_jobs.subprocess.Popen',return_value=proc) as launch:
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=proc) as launch:
             manager.run(*args)
         command=launch.call_args.args[0]
         self.assertTrue(command[-1].endswith('openai_api.py'))

@@ -14,6 +14,8 @@ internal static class UpdateLauncher
         if (File.Exists(Path.Combine(root, "Source", "build-reader.ps1")) ||
             Directory.Exists(Path.Combine(root, ".git")))
             throw new InvalidOperationException("개발 소스에는 적용하지 않습니다.");
+        bool packed = File.Exists(Path.Combine(root, "System", "App.zip"));
+        if (packed) root = Path.Combine(root, "System");
         string folder = Path.Combine(root, "Temp", "Updates");
         if (!File.Exists(Path.Combine(folder,"portable.zip")))
             throw new FileNotFoundException("업데이트 파일을 찾지 못했습니다.");
@@ -21,9 +23,13 @@ internal static class UpdateLauncher
         Directory.CreateDirectory(worker);
         foreach (string path in Directory.GetFiles(Path.Combine(root, "Runtime")))
             File.Copy(path, Path.Combine(worker, Path.GetFileName(path)));
+        if (packed) {
+            File.Copy(Path.Combine(root, "App.zip"), Path.Combine(worker, "App.zip"));
+            File.WriteAllText(Path.Combine(worker, "python312._pth"), "python312.zip\n.\nApp.zip\n");
+        }
         var args = command.Split(':');
         var start = new ProcessStartInfo(Path.Combine(worker, "python.exe"),
-            "-I -B -X utf8 \"Source\\app\\updates.py\" " + Process.GetCurrentProcess().Id + " " + args[0] + " " + args[1]);
+            (packed ? "-I -B -X utf8 -m app.updates " : "-I -B -X utf8 \"Source\\app\\updates.py\" ") + Process.GetCurrentProcess().Id + " " + args[0] + " " + args[1]);
         start.UseShellExecute = false;
         start.WorkingDirectory = root;
         start.CreateNoWindow = true;

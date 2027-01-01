@@ -11,6 +11,10 @@ const assert=(v,m)=>{if(!v)throw Error(m);};
  const out=node=>node.dispatchEvent(new PointerEvent('pointerout',{bubbles:true,relatedTarget:document.body}));
  ReaderUndo.update(2,5,0);await hover(el('undoEdit'));
  assert(el('readerTooltip').querySelectorAll('.tooltip-mouse-action').length===2,'undo left and right mouse icons');
+ for(const node of [el('readerTooltip'),el('readerTooltip').querySelector('kbd')]){
+  const [r,g,b]=getComputedStyle(node).backgroundColor.match(/\d+/g).map(Number);
+  assert(g>r&&g>b,'green tooltip and keycaps');
+ }
  assert(!el('readerTooltip').querySelector('.tooltip-keyboard')&&el('readerTooltip').querySelector('kbd'),'keycaps without leading keyboard icon');out(el('undoEdit'));
  el('hideTooltipKeys').checked=true;await el('hideTooltipKeys').onchange();await hover(el('undoEdit'));assert(!el('readerTooltip').querySelector('.tooltip-shortcuts')&&el('readerTooltip').querySelector('.tooltip-description'),'hide only keycaps');out(el('undoEdit'));
  el('hideTooltipKeys').checked=false;await el('hideTooltipKeys').onchange();el('hideTooltipDescription').checked=true;await el('hideTooltipDescription').onchange();await hover(el('undoEdit'));assert(!el('readerTooltip').querySelector('.tooltip-description')&&!el('readerTooltip').querySelector('.tooltip-mouse-actions')&&el('readerTooltip').querySelector('kbd'),'hide descriptions independently');out(el('undoEdit'));

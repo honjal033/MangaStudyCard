@@ -29,6 +29,7 @@ ReaderApp.define('models',app=>{
    desc.textContent=hints[id];
    if(!state)return;
    const n=state.sizes[id];
+   const shared=state.shared?.[id];
    const use=!n&&(id==='dna'||origin==='ocr');
    action.textContent=n?'설치 · '+size(n):use?'선택':'설치됨';
    action.disabled=busy||state.running||(!n&&!use);
@@ -37,6 +38,21 @@ ReaderApp.define('models',app=>{
    bar.max=state.total||1;bar.value=state.downloaded||0;
    status.textContent=state.running?state.message+' · '+Math.floor(100*bar.value/bar.max)+'%':
      state.model===id&&state.message?state.message:n?'설치를 누르면 배포처에서 다운로드합니다.':'설치됨';
+   if(id==='dna'&&!state.running){
+    if(state.dna_error){
+     action.textContent='경로 확인 필요';action.disabled=true;status.textContent=state.dna_error;
+    }else if(state.external_dna||state.dna_active){
+     desc.textContent='기존 DNA 모델을 사용합니다. 모델 파일은 다시 받지 않습니다.';
+     status.textContent=(state.model===id&&state.message?state.message+' · ':'')+state.dna;
+     if(n)action.textContent='실행기만 설치 · '+size(n);
+     if(state.dna_active){action.disabled=true;action.textContent='사용 중';}
+    }
+   }
+   if(shared&&!state.running){
+    action.textContent=n?'연결 확인 필요':use?'선택':'공유 중';
+    action.disabled=busy||!!n||!use;
+    status.textContent=(n?'공유 파일을 확인해 주세요. ':'개발자용과 공유 중 · ')+shared;
+   }
   }
   async function refresh(install=false){
    if(busy)return;

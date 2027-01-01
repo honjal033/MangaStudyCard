@@ -11,7 +11,8 @@ def create_app(diagnostics=None):
 def main():
     app = create_app()
     if '--serve' not in sys.argv:
-        subprocess.Popen([str(app.APP / 'MangaStudyCard.exe'), *sys.argv[1:]])
+        exe = app.APP.parent / '망가스튜디오.exe' if app.ROOT.is_file() else app.APP / 'MangaStudyCard.exe'
+        subprocess.Popen([str(exe), *sys.argv[1:]])
         return
     app.initialize_reader()
     server = HTTPServer(('127.0.0.1', 0), app.Handler)

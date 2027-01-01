@@ -72,7 +72,7 @@ const settings=document.createElement('dialog');settings.id='apiSettingsDialog';
 <p id="apiKeyState"></p><button type="button" id="apiDeleteKey" hidden>저장된 키 삭제</button>
 <label>모델 ID · 목록 선택 또는 직접 입력<input id="apiModel" type="text" list="apiModelList" autocomplete="off"></label><datalist id="apiModelList"></datalist>
 <button type="button" id="apiLoadModels">모델 목록 불러오기 · 연결 확인</button>
-<p class="api-note"><span id="apiServer"></span><br>키와 모델은 자동 저장됩니다. 키는 현재 Windows 계정으로 암호화해 보관하며 카드 파일에 포함하지 않습니다.</p>
+<p class="api-note"><span id="apiServer"></span><br>키와 모델은 자동 저장됩니다. 키 파일 경로는 ‘경로 적용’을 눌러 저장하세요. 키는 현재 Windows 계정으로 암호화해 보관하며 카드 파일에 포함하지 않습니다.</p>
 <p id="apiSettingsStatus" role="status"></p><div class="work-actions"><button type="button" id="apiSettingsClose">닫기</button></div>`;document.body.append(settings);
 let snapshot=null,running=false,settingsBusy=false;
 let optionalOcr=false;
@@ -546,11 +546,14 @@ for(const [id,provider] of [['toolsOpenAI','openai'],['toolsGrok','xai']]){
  };
 }
 const keyMode=app.session.el('apiKeyMode'),keyPath=app.session.el('apiKeyPath');
-let activeKeyPath='',activeKeySaved=false;
+let activeKeyPath='',activeKeySaved=false,savedApiModel='';
 const customKeyPaths=new Map();
-function syncKeyPath(){
+function pendingKeyPath(){
  const custom=keyMode.value==='custom';
- const pending=!!settingsProvider&&(custom!==!!activeKeyPath||(custom&&keyPath.value.trim()!==activeKeyPath));
+ return !!settingsProvider&&(custom!==!!activeKeyPath||(custom&&keyPath.value.trim()!==activeKeyPath));
+}
+function syncKeyPath(){
+ const custom=keyMode.value==='custom',pending=pendingKeyPath();
  app.session.el('apiPathOptions').hidden=!settingsProvider;
  app.session.el('apiKeyPathRow').hidden=!custom;
  app.session.el('apiPathApply').disabled=settingsBusy||!pending;
@@ -569,6 +572,7 @@ function keyState(value,resetPath=false){
  app.session.el('apiKeyHint').textContent=activeKeyPath?'지정한 키 파일을 다른 앱과 함께 사용할 수 있습니다. 키를 교체하거나 삭제하면 이 파일을 사용하는 앱에도 적용됩니다.':apiProviders[settingsProvider].hint;
  app.session.el('apiKeyState').textContent=activeKeySaved?'키 저장됨 · 입력란을 비워 두면 기존 키 유지':'저장된 키 없음';
  app.session.el('apiDeleteKey').hidden=!activeKeySaved;
+ app.session.el('apiDeleteKey').textContent=activeKeyPath?'지정한 파일의 키 삭제':'저장된 키 삭제';
  syncKeyPath();
 }
 function settingsControls(on){settingsBusy=on;settings.querySelectorAll('input,button,select').forEach(n=>n.disabled=on);syncKeyPath();}
@@ -587,6 +591,7 @@ function saveSettings(extra={}){
   try{
    if(provider!==settingsProvider)return false;
    if(draft.api_key&&key.value!==draft.api_key)draft.api_key='';
+   if(!draft.api_key&&!draft.clear_key&&!changePath&&draft.model===savedApiModel)return true;
    if(activeKeyPath&&activeKeySaved&&(draft.api_key||draft.clear_key)){
     const action=draft.clear_key?'삭제':'교체';
     if(!window.confirm('지정한 파일의 키를 '+action+'할까요? 이 파일을 함께 쓰는 앱에도 적용됩니다.\n'+activeKeyPath)){
@@ -597,6 +602,9 @@ function saveSettings(extra={}){
    if(provider!==settingsProvider)return false;
    if(draft.clear_key||changePath||key.value===draft.api_key)key.value='';
    if(draft.clear_key||changePath){apiProviders[provider].models=provider==='openai'?openaiModels([]):[];updateApiList(provider);}
+   savedApiModel=result.model;
+   const model=app.session.el('apiModel');
+   if(model.value===draft.model)model.value=savedApiModel;
    keyState(result,changePath);
    ++apiChoicesRequest;
    showApiChoices(provider,result.model,true);
@@ -625,7 +633,7 @@ async function openSettings(provider=apiProvider()){
  try{
   const result=await app.transport.api('api-translation-settings',{provider});
   settingsProvider=provider;
-  app.session.el('apiModel').value=result.model;
+  app.session.el('apiModel').value=savedApiModel=result.model;
   app.session.el('apiServer').textContent=result.base_url||'';
   keyState(result,true);
  }catch(error){
@@ -649,6 +657,10 @@ app.session.el('apiPathApply').onclick=async()=>{
 keyPath.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();app.session.el('apiPathApply').click();}};
 async function closeSettings(){
  if(settingsBusy)return;
+ if(pendingKeyPath()&&!window.confirm('키 파일 경로 변경을 적용하지 않았습니다. 변경한 경로를 버리고 닫을까요?')){
+  (keyMode.value==='custom'?keyPath:keyMode).focus();
+  return;
+ }
  settingsControls(true);
  try{
   if(!settingsProvider||await saveSettings()){

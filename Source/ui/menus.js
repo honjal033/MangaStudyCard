@@ -28,14 +28,14 @@ compactMenuSeparators,
 singleLine,
 positionTools,
 mount(){
-for(const [menuId,buttonId] of [['toolsDialog','toolsButton']]){
- const menu=app.session.el(menuId),button=app.session.el(buttonId);
+ const menu=app.session.el('toolsDialog'),button=app.session.el('toolsButton');
  button.onclick=()=>{
   if(menu.open){menu.close();return;}
-  menu.showModal();compactMenuSeparators(menu);positionTools(menuId,buttonId);button.setAttribute('aria-expanded','true');
+  for(const group of menu.querySelectorAll('details'))group.open=false;
+  menu.showModal();menu.scrollTop=0;positionTools();button.setAttribute('aria-expanded','true');
  };
  menu.addEventListener('close',()=>button.setAttribute('aria-expanded','false'));
- menu.addEventListener('toggle',()=>{if(menu.open)positionTools(menuId,buttonId);},true);
+ menu.addEventListener('toggle',()=>{if(menu.open)positionTools();},true);
  menu.addEventListener('click',event=>{
   const r=menu.getBoundingClientRect();
   if(event.target===menu&&(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom))menu.close();
@@ -46,8 +46,7 @@ for(const [menuId,buttonId] of [['toolsDialog','toolsButton']]){
   const items=[...menu.querySelectorAll('button,input,summary')].filter(item=>!item.disabled&&item.getClientRects().length),i=items.indexOf(document.activeElement);
   items[event.key==='Home'?0:event.key==='End'?items.length-1:(i+(event.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus();
  });
- window.addEventListener('resize',()=>{if(menu.open)positionTools(menuId,buttonId);});
-}
+ window.addEventListener('resize',()=>{if(menu.open)positionTools();});
 }
 };
 });

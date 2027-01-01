@@ -1,12 +1,14 @@
 # Manga Study Card
 
-Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입니다. `MangaStudyCard.exe`를 실행한 뒤 만화 목록의 `폴더 설정`에서 만화가 있는 폴더를 선택하세요.
+Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입니다. 포터블의 `망가스튜디오.exe`를 실행한 뒤 만화 목록의 `폴더 설정`에서 만화가 있는 폴더를 선택하세요.
 
-## 베타 0.1.1 포터블
+## 베타 0.1.2 포터블
 
 [최신 베타 다운로드](https://github.com/honjal033/MangaStudyCard/releases) · [오류 신고와 기능 제안](https://github.com/honjal033/MangaStudyCard/issues)
 
-**설정 → 업데이트 확인 및 적용**에서 최신 포터블을 확인할 수 있다. 자동 업데이트를 켜면 시작 시 확인하고 새 버전을 내려받아 정상 종료할 때 적용한다. 수동 적용은 저장 후 앱을 다시 시작한다. 개발용 소스는 교체하지 않는다.
+**기존 분리형 0.1.1에서 옮기는 경우**에는 새 ZIP을 별도 폴더에 풀어 주세요. 구버전의 자동 업데이트는 새 폴더 구조를 지원하지 않습니다. 두 프로그램을 닫고 기존 `Data`와 `Configs`를 새 폴더의 `System` 아래로 복사한 다음 `망가스튜디오.exe`를 실행하세요. 기존 모델과 API 키 파일의 지정 경로를 확인하고, 사용하던 폴더는 정상 작동을 확인할 때까지 보관하세요.
+
+**설정 → 업데이트 · 진단 → 업데이트 확인 및 적용**에서 최신 포터블을 확인할 수 있다. 자동 업데이트를 켜면 시작 시 확인하고 새 버전을 내려받아 정상 종료할 때 적용한다. 수동 적용은 저장 후 앱을 다시 시작한다. 개발용 소스는 교체하지 않는다.
 
 릴리스에서 Windows x64 포터블 ZIP을 받고 쓰기 가능한 경로에 압축을 푼다. WebView2 Runtime이 필요하다. Python이 포함되며 시작할 때 모델을 내려받지 않는다.
 
@@ -14,7 +16,7 @@ Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입
 
 ## 실행과 코드 위치
 
-- 실행 파일은 Windows 창을 열고 `Runtime/reader.py` → `Source/reader.py`로 소스를 실행합니다.
+- 포터블은 `System/App.zip`에서 코드를 읽습니다. 소스 개발용 실행 파일은 Windows 창을 열고 `Runtime/reader.py` → `Source/reader.py`로 소스를 실행합니다.
 - Python·JavaScript·HTML·CSS 수정은 앱을 다시 열면 반영됩니다. 일반 기능 수정마다 실행기를 빌드할 필요가 없습니다.
 - Windows 창·파일 선택창 코드는 `Source/app/native/`에 있습니다. 이 부분을 바꿨을 때만 `Source/build-reader.ps1`로 실행기를 빌드합니다.
 - [기능별 코드 위치](Source/MODULES.md) · [현재 기능 규약](docs/behavior.md) · [작업 지침](AGENTS.md)
@@ -26,13 +28,13 @@ Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입
 | 카드·다국어 번역·자막 설정 | 이미지 폴더 안의 `.mscd` 또는 ZIP·CBZ·EPUB 바깥의 `.mscd` |
 | 직접 연결한 카드 파일 | 사용자가 연결한 경로를 우선하며 같은 파일에 저장 |
 | 작품 교정 | 최상위 작품 폴더의 `glossary_ja_ko.md` 등 언어쌍별 파일 |
-| 공통 교정 | 앱의 `corrections/ja-ko/common.md` 등 언어쌍별 폴더 |
-| 목록·설정·카드 작업 DB | `앱 폴더/Data/library/reader.sqlite` |
-| 로컬/API 번역 설정 | `앱 폴더/Configs/` |
-| 공용 Python · 기본 라이브러리 · 음역 사전 | `Runtime/python.exe` · `Runtime/Lib/site-packages/` |
-| OCR 전용 라이브러리 · 가중치 | `Runtime/OCR/` · `OCR/Models/` |
-| 로컬 번역 모델 · 실행기 | `Models/` · `Engines/` |
-| LoRA·학습자료 | 앱의 `Adapters/ja-ko/` |
+| 공통 교정 | 포터블의 `System/corrections/ja-ko/common.md` 등 언어쌍별 폴더 |
+| 목록·설정·카드 작업 DB | `System/Data/library/reader.sqlite` |
+| 로컬/API 번역 설정 | `System/Configs/` |
+| 공용 Python · 기본 라이브러리 · 음역 사전 | `System/Runtime/python.exe` · `System/Runtime/Lib/site-packages/` · `Models/Dictionaries/` |
+| OCR 전용 라이브러리 · 가중치 | `Models/OCR/Runtime/` · `Models/OCR/` |
+| 로컬 번역 모델 · 실행기 | `Models/Translation/` · `Models/Translation/Engines/` |
+| LoRA·학습자료 | 포터블의 `System/Adapters/ja-ko/` |
 
 `.mscd`는 카드 내용과 자막 표시 설정을 담은 UTF-8 JSON입니다. 작품을 열면 폴더나 압축 안의 자막을 이름에 관계없이 먼저 찾고, 내부에 없으면 바깥에서 작품 이름과 같은 자막을 찾습니다. 압축에 내장된 자막을 편집하면 압축 옆에 편집본을 저장하고 다음에도 그 파일을 엽니다. TXT는 목록의 내보내기를 선택했을 때 생성합니다.
 

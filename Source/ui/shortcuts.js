@@ -126,7 +126,21 @@ window.ReaderShortcuts = (() => {
  const tooltip=document.createElement('div');tooltip.id='readerTooltip';tooltip.hidden=true;tooltip.setAttribute('role','tooltip');document.body.append(tooltip);
  let tipTarget=null,tipTimer=0,tipTitle='';
  let hideDescription=false,hideKeys=false;
- for(const [id,key] of [['hideTooltipDescription','hide_tooltip_description'],['hideTooltipKeys','hide_tooltip_keys']])app.session.el(id).onchange=async()=>{try{await app.transport.api('ui-settings',{[key]:app.session.el(id).checked});await load();updates.postMessage('changed');}catch(error){app.transport.message(error.message);}};
+ const tipControls=[['hideTooltipDescription','hide_tooltip_description'],['hideTooltipKeys','hide_tooltip_keys']];
+ for(const [id,key] of tipControls){
+  const control=app.session.el(id);
+  control.onchange=async()=>{
+   const next=control.checked;
+   control.disabled=true;
+   try{
+    const saved=await app.transport.api('ui-settings',{[key]:next});
+    applySettings({[key]:saved[key]??next});
+   }catch(error){
+    control.checked=key==='hide_tooltip_keys'?hideKeys:hideDescription;
+    app.transport.message('도움말 설정 저장 실패 · '+error.message);
+   }finally{control.disabled=false;}
+  };
+ }
  function clearTip(){clearTimeout(tipTimer);tooltip.hidden=true;if(tipTarget){if(tipTitle&&!tipTarget.hasAttribute('title'))tipTarget.title=tipTitle;tipTarget.removeAttribute('aria-describedby');}tipTarget=null;tipTitle='';}
  function paintTip(){
   if(!tipTarget||!tipTarget.isConnected)return clearTip();tooltip.replaceChildren();
@@ -177,7 +191,7 @@ window.ReaderShortcuts = (() => {
    keys.push(key);
   }
   if(from)draft[from]=draft[from].filter(k=>k!==key);
-  edited=true;cancelCapture();status.textContent='확인을 누르면 적용됩니다.';render();
+  edited=true;cancelCapture();status.textContent='저장을 누르면 적용됩니다.';render();
  }
  function captureKey(key){
   if(!key)return;
@@ -194,18 +208,27 @@ window.ReaderShortcuts = (() => {
  app.session.el('shortcutCaptureCancel').onclick=cancelCapture;
  app.session.el('shortcutReplace').onclick=()=>{if(waiting&&collision)assignKey(collision.key,collision.other);};
  search.oninput=render;
- app.session.el('shortcutDefaults').onclick=()=>{draft=readBindings();edited=true;cancelCapture();render();status.textContent='기본 단축키로 복원했습니다. 확인을 눌러 적용하세요.';};
+ app.session.el('shortcutDefaults').onclick=()=>{draft=readBindings();edited=true;cancelCapture();render();status.textContent='기본 단축키로 복원했습니다. 저장을 눌러 적용하세요.';};
  app.session.el('closeShortcuts').onclick=()=>dialog.close();dialog.addEventListener('close',cancelCapture);
  app.session.el('shortcutSave').onclick=async()=>{
   if(saving)return;saving=true;app.session.el('shortcutSave').disabled=true;status.textContent='저장 중…';
   const overrides=changedBindings();
   try{const result=await app.transport.api('ui-settings',{shortcut_bindings:overrides});if(!Object.hasOwn(result,'shortcut_bindings'))throw Error('앱을 다시 열어 새 단축키 설정을 적용해 주세요.');
-   bindings=readBindings(result.shortcut_bindings);refreshHints();updates.postMessage('changed');dialog.close();app.transport.message('단축키 설정을 저장했습니다.');
+   bindings=readBindings(result.shortcut_bindings);refreshHints();dialog.close();app.transport.message('단축키 설정을 저장했습니다.');
   }catch(error){status.textContent=error.message;}finally{saving=false;app.session.el('shortcutSave').disabled=false;}
  };
- async function load(){const settings=await app.transport.api('ui-settings',{});hideDescription=settings.hide_tooltip_description===true;hideKeys=settings.hide_tooltip_keys===true;app.session.el('hideTooltipDescription').checked=hideDescription;app.session.el('hideTooltipKeys').checked=hideKeys;bindings=readBindings(settings.shortcut_bindings);refreshHints();}
+ function applySettings(settings){
+  if('hide_tooltip_description' in settings)app.session.el('hideTooltipDescription').checked=hideDescription=settings.hide_tooltip_description===true;
+  if('hide_tooltip_keys' in settings)app.session.el('hideTooltipKeys').checked=hideKeys=settings.hide_tooltip_keys===true;
+  if('shortcut_bindings' in settings){
+   bindings=readBindings(settings.shortcut_bindings);
+   if(dialog.open&&!edited&&!waiting){draft=structuredClone(bindings);render();}
+  }
+  refreshHints();
+ }
+ async function load(){applySettings(await app.transport.api('ui-settings',{}));}
  async function open(){await ready;app.session.el('toolsDialog').close();draft=structuredClone(bindings);edited=false;search.value='';status.textContent='';cancelCapture();render();if(!dialog.open)dialog.showModal();search.focus();}
- const updates=new BroadcastChannel('msc-shortcuts');updates.onmessage=()=>load().catch(error=>app.transport.message(error.message));
+ app.transport.onSettingsChanged(applySettings);
  app.session.el('shortcutHelp').onclick=open;
  function handleEditHistory(e){
   if(e.defaultPrevented||e.isComposing||e.keyCode===229)return false;

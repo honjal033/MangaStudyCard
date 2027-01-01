@@ -96,9 +96,9 @@ def main():
         with redirect_stdout(sys.stderr):
             vision_pages(request)
         return
-    runtime = Path(__file__).resolve().parents[3] / "OCR"
-    os.environ["HF_HOME"] = str(runtime / "Models")
-    os.environ["XDG_CACHE_HOME"] = str(runtime / "Models")
+    from core.worker_runtime import WorkerRuntime
+    runtime = WorkerRuntime(Path(__file__).resolve().parents[3])
+    os.environ.update(runtime.ocr_environment())
     # Mokuro's official detector checkpoint contains its YOLO model class.
     os.environ["TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"] = "1"
     with redirect_stdout(sys.stderr):
@@ -109,7 +109,7 @@ def main():
         english = request.get("ocr_model", "ja") == "en"
         if english:
             from features.ocr.english import EnglishOcr
-            engine = EnglishOcr(runtime / "Models")
+            engine = EnglishOcr(runtime.ocr_folder('en'), runtime.ocr_folder('shared'))
         elif request["mode"] in ("region", "cards"):
             from manga_ocr import MangaOcr
             engine = MangaOcr()

@@ -30,6 +30,7 @@ MangaStudyCard.exe
 
 | 기능 | 폴더 | 먼저 볼 파일 |
 |---|---|---|
+| WebView2 캐시 관리 | [features/cache/](features/cache/README.md) | `ui.js`, `app/native/ViewerCache.cs` |
 | 만화 목록·등록·카테고리 | [features/library/](features/library/README.md) | `catalog.js` |
 | 페이지·확대·이동·두 페이지·책갈피 | [features/viewer/](features/viewer/README.md) | `pages.js` |
 | 카드 편집·순서·합치기·파일 연결 | [features/cards/](features/cards/README.md) | `editor.js` |

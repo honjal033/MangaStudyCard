@@ -24,11 +24,11 @@
 <!-- fragment:engineDialog -->
 <dialog id="engineDialog" style="width:min(680px,95vw)">
     <form id="engineForm">
-        <h3>번역 엔진 설정</h3>
+        <h3>로컬 엔진 · 모델 설정</h3>
         <button type="button" id="engineInstall">추천 모델 · DNA 3.0 9B 설치 / 선택</button>
         <label>엔진 이름<input name="name" required></label>
         <label>실행 파일 · llama-server.exe<input name="executable" required></label>
-        <label>모델 폴더<input name="model_folder" placeholder="앱 폴더의 Models 또는 직접 지정"></label>
+        <label>모델 폴더<input name="model_folder" placeholder="기본 번역 모델 폴더 또는 직접 지정"></label>
         <button type="button" id="refreshTranslationModels">모델 목록 새로고침</button>
         <label>폴더 내 모델<select id="translationModelSelect"><option value="">모델 선택</option></select></label>
         <label>모델 파일 · GGUF<input name="model" required></label>
@@ -37,7 +37,7 @@
         <button type="button" id="refreshLoras">LoRA 목록 새로고침</button>
         <p>저장한 설정은 다음 번역부터 적용됩니다. 세부 실행 옵션은 <span id="engineConfigPath">Configs/translation-engine.json</span>에서 조정할 수 있습니다.</p>
         <p id="engineMessage" role="status"></p>
-        <div class="dialog-actions"><button>확인</button><button type="button" id="closeEngine">취소</button></div>
+        <div class="dialog-actions"><button type="submit">저장</button><button type="button" id="closeEngine">취소</button></div>
     </form>
 </dialog>
 <!-- /fragment:engineDialog -->

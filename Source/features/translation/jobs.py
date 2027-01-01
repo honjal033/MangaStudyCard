@@ -5,14 +5,13 @@ import json
 import os
 import re
 import secrets
-import subprocess
 import threading
 from collections import Counter
 from pathlib import Path
-from core.worker_runtime import WorkerRuntime
 from features.ai_tasks.scope import page_range
-from features.ai_tasks.model_install import reading_available
-from features.ai_tasks import resume, usage
+from features.ai_tasks.model_install import reading_available, translation_paths
+from core.worker_runtime import WorkerRuntime
+from features.ai_tasks import resume, worker
 from features.translation import direct_card
 from features.translation.reading import latin_dialogue
 
@@ -32,13 +31,13 @@ class TranslationJobs:
 
     def settings(self):
         if not self.config_path.exists():
-            from features.ai_tasks.model_install import DNA, SERVER
-            model = self.reader.APP / 'Models' / DNA
-            server = self.reader.APP / SERVER
+            paths = translation_paths(self.reader.APP)
+            model = Path(paths['dna'])
+            server = Path(paths['server'])
             installed = model.is_file() and server.is_file()
             return dict(name='DNA 3.0 9B · Q4_K_M' if installed else '로컬 모델',
                         model=str(model) if installed else '', executable=str(server) if installed else '',
-                        model_folder=str(self.reader.APP / 'Models'),
+                        model_folder=paths['folder'],
                         context_size=8192, max_tokens=2048, temperature=0.2, batch_size=1, lora='', extra_args=['--jinja', '--reasoning-budget', '0'] if installed else [])
         config = json.loads(self.config_path.read_text("utf-8-sig"))
         # Older engine settings resolved relative paths from the JSON directory.
@@ -62,8 +61,11 @@ class TranslationJobs:
 
     def _portable_settings(self, config):
         root = self.reader.APP.resolve()
+        runtime = WorkerRuntime(root)
         def portable(value):
             path = self.configured_path(value)
+            if runtime.compact and path.is_relative_to(runtime.models):
+                return str(Path('..') / path.relative_to(root.parent))
             return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
         return dict(self._map_paths(config, portable), path_base='app')
 
@@ -110,7 +112,7 @@ class TranslationJobs:
         config = self.settings()
         config['lora_options'] = self.lora_options()
         model = self.configured_path(config['model'])
-        default_folder = model.parent if config['model'] else self.reader.APP / 'Models'
+        default_folder = model.parent if config['model'] else WorkerRuntime(self.reader.APP).translation
         config['config_path'] = str(self.config_path)
         folder = requested if requested is not None else config.get('model_folder', str(default_folder))
         folder = folder.strip().strip('"')
@@ -378,136 +380,118 @@ class TranslationJobs:
             ]
         try:
             with (r.DATA / "translation.log").open("w", encoding="utf-8") as log:
-                proc = subprocess.Popen(
-                    WorkerRuntime(r.APP).command(r.ROOT / 'features/translation/providers' / f'{provider}.py'),
-                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
-                    env=dict(os.environ, PYTHONIOENCODING="utf-8"),
-                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-                with self.lock:
-                    self.process = proc
-                    if self.cancelled:
-                        proc.terminate()
-                if not self.cancelled:
-                    proc.stdin.write(json.dumps(request) + chr(10))
-                    proc.stdin.close()
-                    for line in proc.stdout:
-                        event = json.loads(line)
-                        if event.get('type')=='usage':
-                            usage.record(r,event)
-                            continue
-                        with self.lock:
-                            if self.cancelled:
-                                break
-                        if event["type"] == "result":
-                            for candidate in event["cards"]:
-                                target = snapshots[candidate["id"]]
-                                before = dict(target['before'])
-                                after = {key:candidate[key] for key in before if key in candidate}
-                                before = {key:before[key] for key in after}
-                                image_read = config.get('api_reread') and candidate.get('image_read') and 'region' in target
+                proc = worker.start(self, f'features/translation/providers/{provider}.py', log)
+                for event in worker.events(self, proc, request):
+                    if event["type"] == "result":
+                        for candidate in event["cards"]:
+                            target = snapshots[candidate["id"]]
+                            before = dict(target['before'])
+                            after = {key:candidate[key] for key in before if key in candidate}
+                            before = {key:before[key] for key in after}
+                            image_read = config.get('api_reread') and candidate.get('image_read') and 'region' in target
+                            if config.get('direct_image'):
+                                if not image_read or not candidate.get('original','').strip() or not after.get('translation','').strip():
+                                    raise ValueError('원문과 번역을 모두 확인할 수 없어 카드를 변경하지 않았습니다.')
+                                before.update(target['previous_box'], original=target['original'], original_ocr=target['original_ocr'])
+                                after.update({key:target['region'][key] for key in ('bbox','iw','ih')})
+                                after.update(original=candidate['original'],original_ocr=target['original_ocr'] or candidate['original_ocr'])
+                            elif image_read:
+                                # Validate the original crop again on approval, even when only its translation changed.
+                                before.update({key:target['region'][key] for key in ('bbox','iw','ih')})
+                                if candidate.get('original') and 'translation' in after:
+                                    before.update(original=target['original'], original_ocr=target['original_ocr'])
+                                    after['original'] = candidate['original']
+                                    if not target['original_ocr']:
+                                        after['original_ocr'] = target['original']
+                            # Only a successful replacement retires notes from the old translation.
+                            # Keep these changes in the proposal so decline and conflict checks cover them.
+                            translated = bool(after.get('translation','').strip())
+                            replacing = translated and bool(target['before'].get('translation','').strip()
+                                or (config.get('direct_image') and target['original'].strip()))
+                            original = after.get('original',target['original'])
+                            no_reading = config.get('source_language') == 'en' or latin_dialogue(original)
+                            if no_reading and translated:
+                                after.pop('reading',None)
+                                before.pop('reading',None)
+                            previous_reading = target.get('previous_reading',target['before'].get('reading',''))
+                            if translated and (replacing or no_reading) and previous_reading and not after.get('reading'):
+                                before['reading'] = previous_reading
+                                after['reading'] = ''
+                            warnings = candidate.get('warnings',[])
+                            note_lines = ['[자동 처리] '+warning for warning in warnings]
+                            existing_note = target.get('note', '')
+                            retained_note = '' if replacing else existing_note
+                            if (config.get('transport') in CLI_NAMES or config.get('api_reread')) and candidate.get('note'):
+                                prefix = '[번역 주석] '
+                                if config.get('api_reread'):
+                                    prefix = ('[재판독 추정] ' if image_read else '[원문 추정] ') if 'translation' in after else '[판독 불가] '
                                 if config.get('direct_image'):
-                                    if not image_read or not candidate.get('original','').strip() or not after.get('translation','').strip():
-                                        raise ValueError('원문과 번역을 모두 확인할 수 없어 카드를 변경하지 않았습니다.')
-                                    before.update(target['previous_box'], original=target['original'], original_ocr=target['original_ocr'])
-                                    after.update({key:target['region'][key] for key in ('bbox','iw','ih')})
-                                    after.update(original=candidate['original'],original_ocr=target['original_ocr'] or candidate['original_ocr'])
-                                elif image_read:
-                                    # Validate the original crop again on approval, even when only its translation changed.
-                                    before.update({key:target['region'][key] for key in ('bbox','iw','ih')})
-                                    if candidate.get('original') and 'translation' in after:
-                                        before.update(original=target['original'], original_ocr=target['original_ocr'])
-                                        after['original'] = candidate['original']
-                                        if not target['original_ocr']:
-                                            after['original_ocr'] = target['original']
-                                # Only a successful replacement retires notes from the old translation.
-                                # Keep these changes in the proposal so decline and conflict checks cover them.
-                                translated = bool(after.get('translation','').strip())
-                                replacing = translated and bool(target['before'].get('translation','').strip()
-                                    or (config.get('direct_image') and target['original'].strip()))
-                                original = after.get('original',target['original'])
-                                no_reading = config.get('source_language') == 'en' or latin_dialogue(original)
-                                if no_reading and translated:
-                                    after.pop('reading',None)
-                                    before.pop('reading',None)
-                                previous_reading = target.get('previous_reading',target['before'].get('reading',''))
-                                if translated and (replacing or no_reading) and previous_reading and not after.get('reading'):
-                                    before['reading'] = previous_reading
-                                    after['reading'] = ''
-                                warnings = candidate.get('warnings',[])
-                                note_lines = ['[자동 처리] '+warning for warning in warnings]
-                                existing_note = target.get('note', '')
-                                retained_note = '' if replacing else existing_note
-                                if (config.get('transport') in CLI_NAMES or config.get('api_reread')) and candidate.get('note'):
-                                    prefix = '[번역 주석] '
-                                    if config.get('api_reread'):
-                                        prefix = ('[재판독 추정] ' if image_read else '[원문 추정] ') if 'translation' in after else '[판독 불가] '
-                                    if config.get('direct_image'):
-                                        prefix = '[이미지 판독 추정] '
-                                    added_note = prefix + candidate['note']
-                                    if '\n' + added_note + '\n' not in '\n' + (retained_note or '') + '\n':
-                                        note_lines.append(added_note)
-                                if note_lines or (replacing and existing_note):
-                                    before['note'] = existing_note
-                                    after['note'] = '\n'.join(filter(None, [retained_note, *note_lines]))
-                                if warnings:
-                                    with self.lock:
-                                        self.state['errors'].append(dict(page=target['page'],card=target['id'],message='; '.join(warnings)))
-                                if not after:
-                                    continue
-                                if target.get('new_card'):
-                                    with r.closing(r.db()) as conn, conn:
-                                        conn.execute('begin immediate')
-                                        r.OCR.check_source(conn,book,dict(source=config['image_source'],language_revision=config['language_revision']),
-                                                           dict(page=target['page'],ref=target['region']['ref']))
-                                        direct_card.append_card(r,conn,book,target,after)
-                                    r.export_book(book)
-                                    with self.lock:
-                                        self.state['result_card'] = target['id']
-                                    continue
+                                    prefix = '[이미지 판독 추정] '
+                                added_note = prefix + candidate['note']
+                                if '\n' + added_note + '\n' not in '\n' + (retained_note or '') + '\n':
+                                    note_lines.append(added_note)
+                            if note_lines or (replacing and existing_note):
+                                before['note'] = existing_note
+                                after['note'] = '\n'.join(filter(None, [retained_note, *note_lines]))
+                            if warnings:
+                                with self.lock:
+                                    self.state['errors'].append(dict(page=target['page'],card=target['id'],message='; '.join(warnings)))
+                            if not after:
+                                continue
+                            if target.get('new_card'):
                                 with r.closing(r.db()) as conn, conn:
-                                    row = conn.execute("select source,refs from books where id=?" if image_read
-                                                       else "select 1 from books where id=?", (book,)).fetchone()
-                                    if not row:
-                                        raise ValueError("처리 중 책이 삭제되었습니다.")
-                                    if image_read:
-                                        refs = json.loads(row[1])
-                                        if (row[0] != config['image_source'] or not 0 <= target['page'] < len(refs)
-                                                or refs[target['page']] != target['region']['ref']
-                                                or r.book_languages(conn,book).get('language_revision') != config['language_revision']):
-                                            with self.lock:
-                                                self.state['errors'].append(dict(page=target['page'],message='페이지 또는 언어가 바뀌어 재판독 결과를 적용하지 않았습니다.'))
-                                            continue
-                                    proposal_id=self.store_proposal(
-                                        conn,job,book,target['page'],target['id'],target['original'],
-                                        before,after,config['name'],config)
-                                if target.get('auto_apply', False):
-                                    pending.setdefault(target['page'],[]).append(proposal_id)
-                                    if not config.get('api_reread'):
-                                        apply_page(target['page'])
-                                elif config.get('direct_image'):
-                                    # A failed image read has no proposal to compare.
-                                    with self.lock:
-                                        self.state['review_required'] = True
-                            done=set()
-                            for candidate in event["cards"]:
-                                page=snapshots[candidate['id']]['page']
-                                finished(page)
-                                outstanding[page]-=1
-                                if not outstanding[page] and not any(e.get('page')==page for e in self.state['errors']):
-                                    done.add(page)
-                            resume.complete(r,getattr(self,'resume_job',None),done)
-                            with self.lock:
-                                self.state["completed"] += len(event["cards"])
-                                self.state["message"] = '음역 생성 중' if self.state.get('fields')==['reading'] else '번역안 생성 중'
-                        elif event["type"] == "error":
-                            if event.get('count') == 1:
-                                finished(event.get('page'))
-                            with self.lock:
-                                self.state["errors"].append(event)
-                                self.state["completed"] += event.get("count",0)
-                        else:
-                            with self.lock:
-                                self.state["message"] = event.get("message","번역 중")
+                                    conn.execute('begin immediate')
+                                    r.OCR.check_source(conn,book,dict(source=config['image_source'],language_revision=config['language_revision']),
+                                                       dict(page=target['page'],ref=target['region']['ref']))
+                                    direct_card.append_card(r,conn,book,target,after)
+                                r.export_book(book)
+                                with self.lock:
+                                    self.state['result_card'] = target['id']
+                                continue
+                            with r.closing(r.db()) as conn, conn:
+                                row = conn.execute("select source,refs from books where id=?" if image_read
+                                                   else "select 1 from books where id=?", (book,)).fetchone()
+                                if not row:
+                                    raise ValueError("처리 중 책이 삭제되었습니다.")
+                                if image_read:
+                                    refs = json.loads(row[1])
+                                    if (row[0] != config['image_source'] or not 0 <= target['page'] < len(refs)
+                                            or refs[target['page']] != target['region']['ref']
+                                            or r.book_languages(conn,book).get('language_revision') != config['language_revision']):
+                                        with self.lock:
+                                            self.state['errors'].append(dict(page=target['page'],message='페이지 또는 언어가 바뀌어 재판독 결과를 적용하지 않았습니다.'))
+                                        continue
+                                proposal_id=self.store_proposal(
+                                    conn,job,book,target['page'],target['id'],target['original'],
+                                    before,after,config['name'],config)
+                            if target.get('auto_apply', False):
+                                pending.setdefault(target['page'],[]).append(proposal_id)
+                                if not config.get('api_reread'):
+                                    apply_page(target['page'])
+                            elif config.get('direct_image'):
+                                # A failed image read has no proposal to compare.
+                                with self.lock:
+                                    self.state['review_required'] = True
+                        done=set()
+                        for candidate in event["cards"]:
+                            page=snapshots[candidate['id']]['page']
+                            finished(page)
+                            outstanding[page]-=1
+                            if not outstanding[page] and not any(e.get('page')==page for e in self.state['errors']):
+                                done.add(page)
+                        resume.complete(r,getattr(self,'resume_job',None),done)
+                        with self.lock:
+                            self.state["completed"] += len(event["cards"])
+                            self.state["message"] = '음역 생성 중' if self.state.get('fields')==['reading'] else '번역안 생성 중'
+                    elif event["type"] == "error":
+                        if event.get('count') == 1:
+                            finished(event.get('page'))
+                        with self.lock:
+                            self.state["errors"].append(event)
+                            self.state["completed"] += event.get("count",0)
+                    else:
+                        with self.lock:
+                            self.state["message"] = event.get("message","번역 중")
                 for page in list(pending):
                     apply_page(page)
                 code = proc.wait()

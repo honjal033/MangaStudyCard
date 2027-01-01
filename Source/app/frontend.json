@@ -54,6 +54,7 @@
   "features/languages/ui.js",
   "features/viewer/spread_settings.js",
   "app/updates.js",
+  "features/cache/ui.js",
   "app/lifecycle.js",
   "ui/shortcuts.js",
   "core/marquee.js",

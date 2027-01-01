@@ -1,6 +1,7 @@
 """Per-card language banks; legacy fields mirror the book's selected language pair."""
 import copy
 import json
+from importlib.resources import files
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -12,7 +13,7 @@ DEFAULT_OPTIONS=[dict(code='ja',name='일본어',source=True,target=False),dict(
 
 @lru_cache(maxsize=1)
 def language_codes():
-    return json.loads(Path(__file__).with_name('language_codes.json').read_text('utf-8'))
+    return json.loads((files(__package__) / 'language_codes.json').read_text('utf-8'))
 
 def registered_code(value):
     if not isinstance(value,str):raise ValueError('존재하지 않는 언어 코드입니다. 내장 코드 목록에서 선택해 주세요.')

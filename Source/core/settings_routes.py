@@ -4,9 +4,17 @@ import json
 import re
 from features.ai_tasks.preferences import checked as checked_ai_preferences
 
+DEFAULT_CACHE_LIMIT_MB = 200
+
+
 def handle_ui_settings(app, self, args):
     with closing(app.db()) as conn, conn:
         conn.execute('create table if not exists ui_settings(key text primary key,value text not null)')
+        if 'cache_limit_mb' in args:
+            limit = args['cache_limit_mb']
+            if type(limit) is not int or not 0 <= limit <= 2147483647:
+                raise ValueError('캐시 기준은 0 이상의 정수로 입력해 주세요.')
+            conn.execute('insert or replace into ui_settings values(?,?)', ('cache_limit_mb', str(limit)))
         if 'undo_history_limit' in args:
             limit=args['undo_history_limit']
             if type(limit) is not int or not 1<=limit<=99:raise ValueError('되돌리기 횟수는 1~99회로 지정해 주세요.')
@@ -43,6 +51,8 @@ def handle_ui_settings(app, self, args):
         result=dict(**app.undo_status(conn,args.get('book')),box_color_palette=json.loads(values.get('box_color_palette','[]')),undo_history_limit=app.undo_limit(conn),card_panel_width=int(values['card_panel_width']) if 'card_panel_width' in values else None,
                     hide_header=values.get('hide_header')=='1',hide_footer=values.get('hide_footer')=='1',card_panel_hidden=values.get('card_panel_hidden')=='1',
                     hide_tooltip_description=values.get('hide_tooltip_description')=='1',hide_tooltip_keys=values.get('hide_tooltip_keys')=='1',
+                    cache_limit_mb=int(values.get('cache_limit_mb', DEFAULT_CACHE_LIMIT_MB)),
+                    cache_default_mb=DEFAULT_CACHE_LIMIT_MB,
                     library_order=json.loads(values.get('library_order', '{}')),
                     ai_work_options=json.loads(values.get('ai_work_options','null')),
                     ai_subtitle_sizes=json.loads(values.get('ai_subtitle_sizes','null')),

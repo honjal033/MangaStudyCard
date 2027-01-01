@@ -34,8 +34,9 @@ ReaderApp.define('records',app=>{
    const result=await app.transport.api(path,args);
    status.textContent='';
    render(result,status);
-  }catch(error){status.textContent=error.message;}
+  }catch(error){status.textContent=error.message;return false;}
   finally{dialog.ariaBusy='false';}
+  return true;
  }
  function recovery(){
   const dialog=box('자막 복구 설정',`
@@ -63,21 +64,26 @@ ReaderApp.define('records',app=>{
     else if('limit' in args)status.textContent='복구 용량을 저장했습니다.';
    });
   }
-  form.onsubmit=e=>{
+  form.onsubmit=async e=>{
    e.preventDefault();
+   if(!current||dialog.ariaBusy==='true')return;
    const limit=input.valueAsNumber;
    let used=current.used,removed=0;
    for(const f of [...current.files].reverse()){
     if(used<=limit*1048576)break;
     used-=f.size;removed++;
    }
-   if(removed&&!confirm('용량을 변경하면 오래된 복구본 '+removed+'개가 삭제됩니다. 계속할까요?'))return;
-   load({limit});
+   if(removed&&!confirm('용량을 변경하면 오래된 복구본 '+removed+'개가 삭제됩니다. 계속할까요?')){
+    input.value=current.limit;return;
+   }
+   input.disabled=form.querySelector('button').disabled=true;
+   try{if(!await load({limit}))input.value=current.limit;}
+   finally{input.disabled=form.querySelector('button').disabled=false;}
   };
   load({});
  }
  function usage(){
-  const dialog=box('AI 사용량·비용',`
+  const dialog=box('AI 사용량 · 비용',`
    <div class="recordsTotals"></div><div class="recordsList"></div>
    <small>이 앱에서 사용량이나 금액을 받은 응답만 누적합니다. 추정액은 기본 단가 기준이며 CLI 표시 비용과 실제 결제액은 다를 수 있습니다. 별도 조회 요청은 보내지 않습니다.</small>
    <button id="resetUsage">집계 초기화</button>`);

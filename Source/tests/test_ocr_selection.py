@@ -57,7 +57,7 @@ class SelectedOcrTests(unittest.TestCase):
         _,request=self.start_mode('cards',cards=['a'])
         event=self.event(request['pages'][0])
         proc=SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(json.dumps(event)+'\n'),poll=lambda:0,wait=lambda:0,terminate=lambda:None)
-        with patch('ocr_jobs.subprocess.Popen',return_value=proc):self.jobs.run('book',request)
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=proc):self.jobs.run('book',request)
         result=self.jobs.status();new_id=self.get(0)[0]['id']
         self.assertNotEqual(new_id,'a');self.assertEqual(result['result_cards'],[new_id]);self.assertFalse(result['cancelled'])
         self.jobs.cancel();self.assertTrue(self.jobs.status()['cancelled'])
@@ -93,7 +93,7 @@ class SelectedOcrTests(unittest.TestCase):
         _,request=self.start();cards=self.get();cards[0]['bbox'][0]+=1;self.update(0,cards)
         events=[self.event(task) for task in request['pages']]
         proc=SimpleNamespace(stdin=io.StringIO(),stdout=io.StringIO(''.join(json.dumps(e)+'\n' for e in events)),poll=lambda:0,wait=lambda:0,terminate=lambda:None)
-        with patch('ocr_jobs.subprocess.Popen',return_value=proc):self.jobs.run('book',request)
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=proc):self.jobs.run('book',request)
         state=self.jobs.status();self.assertFalse(state['running']);self.assertEqual(state['completed'],2);self.assertEqual(len(state['errors']),1)
         self.assertEqual(self.get()[0]['original'],'old a');self.assertEqual(self.get(1)[0]['original'],'source...changed')
 
@@ -354,6 +354,69 @@ class SelectedOcrTests(unittest.TestCase):
         saved=self.get(0);self.assertIn(cards[1],saved);self.assertNotIn(cards[0],saved)
 
 class OptionalLibrariesTests(unittest.TestCase):
+    def test_configured_dna_skips_duplicate_and_only_offers_missing_engine(self):
+        from features.ai_tasks import model_install as install
+        catalog = next(item for item in install.FILES if item['group'] == 'dna')
+        with tempfile.TemporaryDirectory() as temp, patch.dict(catalog, size=3):
+            root = Path(temp)
+            model = root / Path(install.DNA).name
+            server = root / 'llama-server.exe'
+            model.write_bytes(b'abc')
+            server.touch()
+            config = dict(model=str(model), executable=str(server), model_folder=str(root))
+            installer = install.Installer(root, lambda: config)
+            state = installer.status()
+            self.assertTrue(state['external_dna'] and state['dna_active'])
+            self.assertEqual((state['sizes']['dna'], state['server'], state['dna']), (0, str(server), str(model)))
+            with patch.object(install.threading, 'Thread') as worker:
+                installer.start('dna')
+                worker.assert_not_called()
+                server.unlink()
+                self.assertGreater(installer.status()['sizes']['dna'], 0)
+                installer.start('dna')
+                self.assertEqual([i['group'] for i in worker.call_args.kwargs['args'][0]], ['engine'])
+            model.write_bytes(b'a')
+            self.assertFalse(installer.status().get('external_dna'))
+
+    def test_compact_install_and_relocate(self):
+        from features.ai_tasks.model_install import FILES, Installer, target, dictionary_dir
+        from features.translation.jobs import TranslationJobs
+        from core.worker_runtime import WorkerRuntime
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve() / 'old'
+            system = base / 'System'
+            system.mkdir(parents=True)
+            (system/'App.zip').touch()
+            models = base/'Models'
+            paths = WorkerRuntime(system)
+            for item in FILES:
+                self.assertTrue(target(system,item).is_relative_to(models))
+            self.assertEqual(paths.ocr_folder('ja'), models/'OCR/ja')
+            self.assertEqual(paths.ocr_folder('en'), models/'OCR/en')
+            self.assertEqual(paths.ocr_environment()['XDG_CACHE_HOME'], str(models/'OCR/shared'))
+            self.assertEqual(paths.ocr, models/'OCR/Runtime')
+            self.assertEqual(dictionary_dir(system), models/'Dictionaries/unidic_lite')
+            self.assertFalse(models.exists())
+            state = Installer(system).status()
+            for key in ('server','dna'):
+                path = Path(state[key])
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+            def jobs(root):
+                return TranslationJobs(SimpleNamespace(APP=root, CONFIG=root/'Configs'))
+            job = jobs(system)
+            config = job.settings()
+            self.assertEqual(config['model'], state['dna'])
+            self.assertEqual(config['executable'], state['server'])
+            self.assertEqual(Path(config['model_folder']),models/'Translation')
+            job.configure(config)
+            self.assertNotIn(str(base), job.config_path.read_text('utf8'))
+            moved = base.rename(base.parent/'new')
+            settings = jobs(moved/'System').settings()
+            self.assertTrue(Path(settings['executable']).is_file())
+            self.assertTrue(Path(settings['model']).is_file())
+
+
     def test_language_packs_share_libraries_and_skip_them_for_translation(self):
         from features.ai_tasks.model_install import needed
         with tempfile.TemporaryDirectory() as tmp:

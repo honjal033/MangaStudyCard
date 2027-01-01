@@ -25,7 +25,7 @@ public sealed class ReaderWindow : Form
                         && Path.IsPathRooted(paths["data"])) return paths["data"];
                 }
             }
-            return Path.Combine(root, "Data");
+            return Path.Combine(Launcher.Base, "Data");
         }
     }
     private static string LogFolder {
@@ -122,7 +122,7 @@ public sealed class ReaderWindow : Form
             progressForm.Activate();
             return;
         }
-        var window = new Form { Text = "AI 작업 진행", Width = 520, Height = 320, StartPosition = FormStartPosition.CenterParent, Tag = address };
+        var window = new Form { Icon = this.Icon, Text = "AI 작업 진행", Width = 520, Height = 320, StartPosition = FormStartPosition.CenterParent, Tag = address };
         var browser = new WebView2 { Dock = DockStyle.Fill };
         window.Controls.Add(browser);
         progressForm = window;
@@ -142,7 +142,7 @@ public sealed class ReaderWindow : Form
     private async Task OpenLibrary()
     {
         if (libraryForm != null && !libraryForm.IsDisposed) { libraryForm.Activate(); return; }
-        var window = new Form { Text = "만화 목록", Width = 850, Height = 700, StartPosition = FormStartPosition.CenterParent };
+        var window = new Form { Icon = this.Icon, Text = "만화 목록", Width = 850, Height = 700, StartPosition = FormStartPosition.CenterParent };
         var browser = new WebView2 { Dock = DockStyle.Fill };
         window.Controls.Add(browser);
         libraryForm = window;
@@ -165,6 +165,7 @@ public sealed class ReaderWindow : Form
                 if(e.Source != address && e.Source != home) return;
                 try {
                     string action = e.TryGetWebMessageAsString();
+                    if (action.StartsWith("cache:")) { await ViewerCache.Handle(core, action); return; }
                     if (HandleSourceMessage(core, window, action, e)) return;
                     if(action=="progress-batch") { await OpenProgress("batch", window); return; }
                     if(action.StartsWith("corrections:")) { OpenCorrections(action.Substring(12)); return; }
@@ -187,6 +188,7 @@ public sealed class ReaderWindow : Form
     public ReaderWindow(string path)
     {
         initialPath = path;
+        Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Text = "Manga Study Card · " + ReleaseInfo.DisplayVersion;
         Width = 1280;
         Height = 860;
@@ -219,6 +221,8 @@ public sealed class ReaderWindow : Form
                 string accepted = await view.ExecuteScriptAsync(CloseRequestScript);
                 if (accepted != "true") throw new IOException("화면의 종료 처리를 준비하지 못했습니다.");
             } catch (Exception error) {
+                // A fast save can deliver the native close message before WebView2 returns the script result.
+                if (closing || IsDisposed || Disposing) return;
                 requestingClose = false;
                 Log("Close request failed: " + error);
                 MessageBox.Show(this, error.Message, "종료 처리 오류");
@@ -228,11 +232,11 @@ public sealed class ReaderWindow : Form
 
     private async Task StartReader()
     {
-        string runtime = Environment.GetEnvironmentVariable("MANGA_DEV_RUNTIME") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtime");
-        var start = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), "-I -B reader.py --serve");
-        start.WorkingDirectory = Environment.GetEnvironmentVariable("MANGA_DEV_SOURCE") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Source");
+        string runtime = Environment.GetEnvironmentVariable("MANGA_DEV_RUNTIME") ?? Path.Combine(Launcher.Base, "runtime");
+        var start = new ProcessStartInfo(Path.Combine(runtime, "python.exe"), Launcher.Packed ? "-I -B -m reader --serve" : "-I -B reader.py --serve");
+        start.WorkingDirectory = Environment.GetEnvironmentVariable("MANGA_DEV_SOURCE") ?? (Launcher.Packed ? Launcher.Base : Path.Combine(Launcher.Base, "Source"));
         start.UseShellExecute = false;
-        string temporary = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Temp", "Runtime");
+        string temporary = Path.Combine(Launcher.Base, "Temp", "Runtime");
         Directory.CreateDirectory(temporary);
         start.EnvironmentVariables["TEMP"] = temporary;
         start.EnvironmentVariables["TMP"] = temporary;
@@ -294,6 +298,7 @@ public sealed class ReaderWindow : Form
         if (e.Source != home) return;
         try {
             string action = e.TryGetWebMessageAsString();
+            if (action.StartsWith("cache:")) { await ViewerCache.Handle(view.CoreWebView2, action); return; }
             if(action.StartsWith("card-pick:")) { PickCardFile(view.CoreWebView2, this, action.Substring(10)); return; }
             if(action.StartsWith("corrections:")) { OpenCorrections(action.Substring(12)); return; }
             if(action.StartsWith("pick-folder:")) {
@@ -350,8 +355,7 @@ public sealed class ReaderWindow : Form
         }
     }
 
-    [STAThread]
-    public static void Main(string[] args)
+    public static void RunReader(string[] args)
     {
         Log("Launcher started; OS=" + Environment.OSVersion + "; CLR=" + Environment.Version + "; 64bit=" + Environment.Is64BitProcess);
         Application.ThreadException += (sender,e) => { Log("UI exception: " + e.Exception); MessageBox.Show(e.Exception.Message + "\n로그 위치: " + LogFolder, "Manga Study Card 오류"); };

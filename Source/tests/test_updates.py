@@ -66,6 +66,26 @@ class UpdateTests(unittest.TestCase):
             updates.replace_files(self.root, fresh, self.folder/'backup')
         self.assertEqual((self.root/'first').read_text(),'old')
 
+    def test_packed_update_replaces_only_changed_files(self):
+        system = self.root/'System'
+        folder = system/'Temp/Updates'
+        folder.mkdir(parents=True)
+        archive = folder/'portable.zip'
+        (system/'App.zip').write_bytes(b'old')
+        (self.root/updates.PACKED_EXE).write_bytes(b'same')
+        with zipfile.ZipFile(archive,'w') as z:
+            for name in updates.PACKED_REQUIRED:
+                z.writestr('MangaStudyCard/'+name,b'same')
+        updates.apply(system,hashlib.sha256(archive.read_bytes()).hexdigest())
+        self.assertEqual((system/'App.zip').read_bytes(), b'same')
+        self.assertEqual((folder/'previous/System/App.zip').read_bytes(),b'old')
+        self.assertFalse((folder/'previous'/updates.PACKED_EXE).exists())
+        with zipfile.ZipFile(archive,'w') as z:
+            for name in updates.PACKED_REQUIRED | {'System/Data/library/reader.sqlite'}:
+                z.writestr('MangaStudyCard/'+name,b'invalid')
+        with self.assertRaises(ValueError):
+            updates.apply(system,hashlib.sha256(archive.read_bytes()).hexdigest())
+
     def test_automatic_is_opt_in(self):
         service=updates.Updates(self.root,self.root/'Configs')
         with patch.object(updates.threading,'Thread') as worker:

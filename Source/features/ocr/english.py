@@ -24,7 +24,7 @@ def reading_order(fragments):
 
 
 class EnglishOcr:
-    def __init__(self, models):
+    def __init__(self, models, shared):
         model = models / "en_PP-OCRv5_mobile_rec"
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.processor = AutoImageProcessor.from_pretrained(model, local_files_only=True)
@@ -32,7 +32,7 @@ class EnglishOcr:
             model, local_files_only=True
         ).to(self.device).eval()
         self.detector = TextDetector(
-            model_path=models / "manga-ocr/comictextdetector.pt", input_size=1024,
+            model_path=shared / "manga-ocr/comictextdetector.pt", input_size=1024,
             device=self.device, act="leaky"
         )
 

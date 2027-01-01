@@ -2,7 +2,7 @@
 
 ## 서버
 
-- `worker_runtime.py`에서 개발용·포터블 뷰어와 작업 프로세스가 공유하는 `Runtime/python.exe`를 지정한다. 작업 프로세스만 `Runtime/Lib/site-packages`와 `Runtime/OCR` 아래의 선택 설치 패키지를 검색한다. 개발 환경에서는 기존 GPU 패키지 폴더를 Runtime/Lib/site-packages에 연결하며 가상 환경의 실행 파일은 개발 도구 용도로만 쓴다.
+- `worker_runtime.py`에서 개발용·포터블 뷰어와 작업 프로세스가 공유하는 `Runtime/python.exe`를 지정한다. 통합 배포본의 작업 프로세스는 System/Runtime의 기본 라이브러리와 실행 파일 옆 Models/OCR/Runtime, Models/Dictionaries의 추가 패키지를 검색한다. 개발 환경에서는 기존 GPU 패키지 폴더를 Runtime/Lib/site-packages에 연결하며 가상 환경의 실행 파일은 개발 도구 용도로만 쓴다.
 
 - `app/context.py`의 Application은 경로·잠금·엔진 인스턴스와 바인딩된 서비스를 소유한다. 테스트는 별도 인스턴스를 만들어 격리한다.
 - 서비스 함수의 첫 인자는 `app`이다. `reader.py`의 전역 이름을 가져오지 않는다.

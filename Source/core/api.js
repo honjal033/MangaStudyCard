@@ -116,6 +116,11 @@ async function request(path,data,approval,choice){
  return value;
 }
 
+// Send only committed display preferences to sibling windows, never form drafts or keys.
+const sharedKeys=['hide_header','hide_footer','hide_tooltip_description','hide_tooltip_keys','shortcut_bindings'];
+const settingsChannel=new BroadcastChannel('msc-ui-settings');
+const listeners=new Set();
+settingsChannel.onmessage=({data})=>{for(const apply of listeners)apply(data);};
 let settingsRead=null;
 async function api(path,data){
  const preview=app.session.book;
@@ -127,7 +132,14 @@ async function api(path,data){
   throw Error('자막 임시 보기에서는 편집할 수 없습니다. 작품을 다시 열어 페이지 배치를 조정해 주세요.');
  }
  if(path!=='ui-settings')return request(path,data);
- if(Object.keys(data).length){settingsRead=null;return request(path,data);}
+ if(Object.keys(data).length){
+  settingsRead=null;
+  const result=await request(path,data);
+  settingsRead=null;
+  const keys=sharedKeys.filter(key=>Object.hasOwn(data,key)&&Object.hasOwn(result,key));
+  if(keys.length)settingsChannel.postMessage(Object.fromEntries(keys.map(key=>[key,result[key]])));
+  return result;
+ }
  // Multiple controls need the same settings on open. A later edit must start a fresh read.
  const pending=settingsRead??=request(path,data);
  try{return structuredClone(await pending);}
@@ -137,6 +149,7 @@ async function api(path,data){
 function message(s){app.session.el('status').textContent=s}
 return {
 reportClientError,
+onSettingsChanged(apply){listeners.add(apply);},
 api,
 message,
 mount(){

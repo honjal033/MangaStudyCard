@@ -199,8 +199,8 @@ body.library-home #boxTranslationToolbarToggle{display:none}
 #displayMenuGroup>summary{padding:6px 10px;cursor:pointer;list-style:none;font-size:14px}
 #displayMenuGroup>summary::after{content:'▸';float:right;margin-left:20px}
 #displayMenuGroup[open]>summary::after{content:'▾'}
-#displayMenuGroup>summary:hover{background:#465c72}
-#displayMenuGroup>div{border-left:1px solid #56616a;margin:2px 4px 6px 12px;padding:2px 4px}
+#displayMenuGroup>summary:hover{background:#414d42}
+#displayMenuGroup>div{border-left:1px solid #606d5e;margin:2px 4px 6px 12px;padding:2px 4px}
 
 /* Card content visibility belongs with card settings, separate from image subtitle fields. */
 #bubbleToolsMenu #cardFieldSettings{border-bottom:1px solid #484848;margin:0 0 4px;padding-bottom:4px}

@@ -76,7 +76,7 @@ class DirectCardTests(unittest.TestCase):
                 yield json.dumps(event.args[0])+'\n'
 
         proc.stdout = stdout()
-        with patch('translation_jobs.subprocess.Popen',return_value=proc) as runner, \
+        with patch('features.ai_tasks.worker.subprocess.Popen',return_value=proc) as runner, \
                 patch('urllib.request.build_opener',side_effect=AssertionError('real API')):
             manager.run(*args)
         self.assertNotIn('sk-fixture',str(runner.call_args))
