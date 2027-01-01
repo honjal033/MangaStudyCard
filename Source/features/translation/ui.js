@@ -245,6 +245,7 @@ app.session.el('translationSettings').onclick=async()=>{
     app.session.el('toolsDialog').close();
     try{
         const config=await app.transport.api('translation-settings',{});
+        app.session.el('engineConfigPath').textContent=config.config_path||'Configs/translation-engine.json';
         for(const key of ['name','executable','model','model_folder'])engineForm.elements[key].value=config[key];
         engineForm.elements.batch_size.value = Number(config.batch_size) === 4 ? '4' : '1';
         app.session.el('engineMessage').textContent='';

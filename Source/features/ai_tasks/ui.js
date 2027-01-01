@@ -219,7 +219,7 @@ async function refreshLocalChoices() {
   const config = await app.transport.api('translation-settings', {});
   if (request !== localChoicesRequest) return;
   const selected = select.value || config.active_model_path;
-  select.replaceChildren(new Option(config.name || '설정된 로컬 모델', ''));
+  select.replaceChildren(new Option(config.active_model_path ? config.name : '번역 엔진 설정에서 모델 지정', ''));
   for (const model of config.models || []) {
    if (model.path !== config.active_model_path) select.add(new Option(model.name, model.path));
   }
@@ -525,11 +525,12 @@ app.session.el('aiCommonCorrections').onclick=()=>app.imports.host.postMessage('
 app.session.el('aiCorrections').onclick=()=>app.imports.host.postMessage('corrections:'+correctionBook());
 app.session.el('aiEngineSettings').onclick=()=>app.session.el('aiWorkForm').elements.engine.value==='xai'?openSettings():app.session.el('translationSettings').onclick();
 const keyMode=app.session.el('apiKeyMode'),keyPath=app.session.el('apiKeyPath');
-let activeKeyPath='',activeKeySaved=false,lastCustomKeyPath='';
+let activeKeyPath='',activeKeySaved=false;
+const customKeyPaths=new Map();
 function syncKeyPath(){
- const openai=settingsProvider==='openai',custom=keyMode.value==='custom';
- const pending=openai&&(custom!==!!activeKeyPath||(custom&&keyPath.value.trim()!==activeKeyPath));
- app.session.el('apiPathOptions').hidden=!openai;
+ const custom=keyMode.value==='custom';
+ const pending=!!settingsProvider&&(custom!==!!activeKeyPath||(custom&&keyPath.value.trim()!==activeKeyPath));
+ app.session.el('apiPathOptions').hidden=!settingsProvider;
  app.session.el('apiKeyPathRow').hidden=!custom;
  app.session.el('apiPathApply').disabled=settingsBusy||!pending;
  for(const id of ['apiKey','apiDeleteKey','apiLoadModels'])app.session.el(id).disabled=settingsBusy||pending;
@@ -537,10 +538,10 @@ function syncKeyPath(){
 function keyState(value,resetPath=false){
  activeKeyPath=value.key_path||'';
  activeKeySaved=!!value.key_saved;
- if(activeKeyPath)lastCustomKeyPath=activeKeyPath;
+ if(activeKeyPath)customKeyPaths.set(settingsProvider,activeKeyPath);
  if(resetPath){
   keyMode.value=activeKeyPath?'custom':'default';
-  keyPath.value=lastCustomKeyPath;
+  keyPath.value=customKeyPaths.get(settingsProvider)||'';
  }
  app.session.el('apiKeyEntry').hidden=false;
  app.session.el('apiKeyPathState').textContent='사용 중 · '+(activeKeyPath||value.default_key_path||'앱 전용 설정 파일');
@@ -560,7 +561,7 @@ function saveSettings(extra={}){
  const key=app.session.el('apiKey');
  const changePath='key_path' in extra;
  const draft={provider,model:app.session.el('apiModel').value,api_key:extra.clear_key||changePath?'':key.value,
-              ...(provider==='openai'&&(key.value||extra.clear_key)?{key_path:activeKeyPath}:{}),...extra};
+              ...((key.value||extra.clear_key)?{key_path:activeKeyPath}:{}),...extra};
  settingsQueue=settingsQueue.then(async()=>{
   try{
    if(provider!==settingsProvider)return false;
@@ -616,7 +617,7 @@ async function openSettings(provider=apiProvider()){
 app.session.el('apiKey').onchange=app.session.el('apiModel').onchange=()=>saveSettings();
 keyMode.onchange=keyPath.oninput=syncKeyPath;
 app.session.el('apiPathApply').onclick=async()=>{
- if(settingsBusy||settingsProvider!=='openai')return;
+ if(settingsBusy||!settingsProvider)return;
  const path=keyMode.value==='custom'?keyPath.value.trim():'';
  if(keyMode.value==='custom'&&!path){app.session.el('apiSettingsStatus').textContent='키 파일 경로를 입력해 주세요.';return;}
  settingsControls(true);

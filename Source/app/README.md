@@ -1,6 +1,7 @@
 # 실행과 연결
 
 - `bootstrap.py`: 앱 생성·Windows 실행기 연결·서버 시작.
+- `storage_paths.py`는 실행 폴더의 `Data`와 `Configs`를 기본으로 사용한다. Windows 사용자별 `%LOCALAPPDATA%\MangaStudyCard\paths.json`에 `app`, `data`, `config`를 절대 경로로 지정하면 해당 `app`에만 적용한다. 실행기의 로그와 WebView2 프로필도 같은 `data`를 사용한다. 경로 전환은 파일을 이동하지 않는다.
 - `context.py`: 서비스 인스턴스와 명시된 의존성 연결.
 - `initialize.py`: 가벼운 스키마·목록 메타데이터 초기화. 전체 카드/모델/폴더 검색 금지.
 - `server.py`: loopback Host·토큰 검사와 응답. 기능 로직은 routes에 둔다.

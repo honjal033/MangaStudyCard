@@ -29,6 +29,9 @@ class TranslationJobs:
         self.config_path = reader.CONFIG / "translation-engine.json"
 
     def settings(self):
+        if not self.config_path.exists():
+            return dict(name='로컬 모델', model='', executable='', model_folder=str(self.reader.APP / 'Models'),
+                        context_size=8192, max_tokens=2048, temperature=0.2, batch_size=1, lora='', extra_args=[])
         return json.loads(self.config_path.read_text("utf-8-sig"))
 
     def lora_options(self):
@@ -75,8 +78,8 @@ class TranslationJobs:
         config = self.settings()
         config['lora_options'] = self.lora_options()
         model = self.configured_path(config['model'])
-        shared_root = self.configured_path('../../Models')
-        default_folder = shared_root if model.is_relative_to(shared_root) else model.parent
+        default_folder = model.parent if config['model'] else self.reader.APP / 'Models'
+        config['config_path'] = str(self.config_path)
         folder = requested if requested is not None else config.get('model_folder', str(default_folder))
         folder = folder.strip().strip('"')
         config['model_folder'] = folder
@@ -89,7 +92,7 @@ class TranslationJobs:
             executable = executables.get(os.path.normcase(option['path']))
             if executable:
                 option['executable'] = executable
-        config['active_model_path'] = str(model)
+        config['active_model_path'] = str(model) if config['model'] else ''
         return config
 
     def configure(self, args):
@@ -97,7 +100,8 @@ class TranslationJobs:
             raise ValueError("번역을 중단한 뒤 엔진 설정을 변경해 주세요.")
         config = self.settings()
         executables = config.setdefault('model_executables', {})
-        executables[os.path.normcase(str(self.configured_path(config['model'])))] = config['executable']
+        if config['model'] and config['executable']:
+            executables[os.path.normcase(str(self.configured_path(config['model'])))] = config['executable']
         for key in ("name", "executable", "model"):
             value = args.get(key, "").strip().strip('"')
             if not value:
@@ -114,6 +118,7 @@ class TranslationJobs:
             config['batch_size'] = size
         resolved = self.resolve_config(config)
         executables[os.path.normcase(resolved['model'])] = config['executable']
+        self.config_path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.config_path.with_suffix(".tmp")
         temp.write_text(json.dumps(config, ensure_ascii=False, indent=2), "utf-8")
         temp.replace(self.config_path)
@@ -122,6 +127,8 @@ class TranslationJobs:
     def resolve_config(self, config):
         config = copy.deepcopy(config)
         for key in ("executable", "model"):
+            if not config.get(key):
+                raise ValueError("번역 엔진 설정에서 실행 파일과 모델 파일을 지정해 주세요.")
             path = self.configured_path(config[key])
             if not path.is_file():
                 raise ValueError(f"파일을 찾을 수 없습니다. {path}")

@@ -15,3 +15,8 @@ __pycache__/
 *.exe
 *.dll
 *.lnk
+
+/Data/
+/Configs/
+/Models/
+*.gguf

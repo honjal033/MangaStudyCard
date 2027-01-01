@@ -8,6 +8,38 @@ import unittest
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_portable_storage_and_installation_override(self):
+        from pathlib import Path
+        from unittest.mock import patch
+        from app.context import Application
+        from features.translation.jobs import TranslationJobs
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, {'LOCALAPPDATA': tmp}):
+            root = Path(tmp)
+            from support import create_test_app
+            diagnostics = create_test_app().DIAGNOSTICS
+            app = Application(root / 'Viewer/Source', diagnostics)
+            app.initialize_reader()
+            self.assertTrue((app.DATA / 'reader.sqlite').is_file())
+            self.assertEqual(app.api_translation_settings('openai').path.parent, app.CONFIG)
+            self.assertEqual(app.DATA, root / 'Viewer/Data/library')
+            self.assertEqual(app.CONFIG, root / 'Viewer/Configs')
+            jobs = TranslationJobs(app)
+            self.assertEqual(jobs.settings_for_ui()['active_model_path'], '')
+            folder = app.APP / 'Models'
+            folder.mkdir(parents=True)
+            model, exe = folder / 'fixture.gguf', folder / 'fixture.exe'
+            model.touch()
+            exe.touch()
+            jobs.configure(dict(name='fixture', executable=str(exe), model=str(model)))
+            self.assertEqual(jobs.settings_for_ui()['active_model_path'], str(model))
+            file = root / 'MangaStudyCard/paths.json'
+            file.parent.mkdir()
+            file.write_text(json.dumps(dict(app=str(app.APP), data=str(root/'books'), config=str(root/'options'))))
+            custom = Application(app.ROOT, diagnostics)
+            self.assertEqual(custom.DATA, root / 'books/library')
+            self.assertEqual(custom.CONFIG, root / 'options')
+            self.assertEqual(Application(root/'Copy/Source', diagnostics).CONFIG, root/'Copy/Configs')
+
     def test_embedded_runtime_imports_and_initializes_without_models(self):
         runtime=SOURCE.parent/'Runtime/python.exe'
         self.assertTrue(runtime.is_file())

@@ -13,9 +13,21 @@ using Microsoft.Web.WebView2.WinForms;
 public sealed class ReaderWindow : Form
 {
     private static readonly object logLock = new object();
+    private static string DataFolder {
+        get {
+            string root = Path.GetFullPath(AppDomain.CurrentDomain.BaseDirectory);
+            string file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MangaStudyCard", "paths.json");
+            if (File.Exists(file)) {
+                var paths = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(File.ReadAllText(file));
+                if (String.Equals(root.TrimEnd(Path.DirectorySeparatorChar), Path.GetFullPath(paths["app"]).TrimEnd(Path.DirectorySeparatorChar), StringComparison.OrdinalIgnoreCase)
+                    && Path.IsPathRooted(paths["data"])) return paths["data"];
+            }
+            return Path.Combine(root, "Data");
+        }
+    }
     private static string LogFolder {
         get {
-            string folder = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "Data", "MangaStudyCard", "logs"));
+            string folder = Path.Combine(DataFolder, "logs");
             try { Directory.CreateDirectory(folder); return folder; }
             catch { folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MangaStudyCard", "logs"); Directory.CreateDirectory(folder); return folder; }
         }
@@ -240,7 +252,7 @@ public sealed class ReaderWindow : Form
         Uri uri;
         if (!Uri.TryCreate(home, UriKind.Absolute, out uri) || uri.Host != "127.0.0.1")
             throw new IOException("로컬 저장소를 열 수 없습니다.");
-        string profile = Environment.GetEnvironmentVariable("MANGA_DEV_PROFILE") ?? Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "Data", "MangaStudyCard", "library", "Window"));
+        string profile = Environment.GetEnvironmentVariable("MANGA_DEV_PROFILE") ?? Path.Combine(DataFolder, "library", "Window");
         var env = await CoreWebView2Environment.CreateAsync(null, profile);
         if (IsDisposed || Disposing || view.IsDisposed) return;
         await view.EnsureCoreWebView2Async(env);

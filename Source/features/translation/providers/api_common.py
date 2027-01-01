@@ -106,10 +106,69 @@ class ProtectedSettings:
         return dict(provider=self.provider,model=value.get('model',self.default_model),
                     base_url=self.base_url,**self.key_status(value))
 
+    @staticmethod
+    def custom_path(raw):
+        if raw == '':
+            return None
+        if not isinstance(raw,str) or any(ord(char)<32 for char in raw):
+            raise ValueError('키 파일 경로를 확인해 주세요.')
+        path = Path(raw.strip().strip('"'))
+        if not path.is_absolute() or path.suffix.lower() != '.dpapi' or ':' in path.name:
+            raise ValueError('파일명까지 포함한 .dpapi 키 파일의 전체 경로를 입력해 주세요.')
+        return path
+
     def key_status(self, value):
-        return dict(key_saved=bool(value.get('key_protected')))
+        path = self.custom_path(value.get('key_path',''))
+        return dict(key_path=str(path) if path else '', default_key_path=str(self.path),
+                    key_saved=path.is_file() if path else bool(value.get('key_protected')))
 
     def save_key(self, value, args, key):
+        current = self.custom_path(value.get('key_path',''))
+        path = self.custom_path(args.get('key_path',value.get('key_path','')))
+        if path and path.is_dir():
+            raise ValueError('폴더 대신 .dpapi 파일을 지정해 주세요.')
+        if path != current:
+            if key or args.get('clear_key'):
+                raise ValueError('키 파일 경로를 먼저 적용한 뒤 키를 변경해 주세요.')
+            if path:
+                value['key_path'] = str(path)
+            else:
+                value.pop('key_path',None)
+            return
+        if not path:
+            return self._save_default_key(value, args, key)
+        if not key and not args.get('clear_key'):
+            return
+        if 'key_path' not in args:
+            raise ValueError('변경할 키 파일 경로를 확인해 주세요.')
+        if args.get('clear_key'):
+            path.unlink(missing_ok=True)
+        else:
+            if any(c.isspace() for c in key):
+                raise ValueError('API 키 입력을 확인해 주세요.')
+            encrypted = protect(key.encode('utf-16-le')).hex()
+            store_settings_file(path, encrypted)
+
+    def load_key(self, value):
+        path = self.custom_path(value.get('key_path',''))
+        if not path:
+            return self._load_default_key(value)
+        # PowerShell ConvertFrom-SecureString writes DPAPI bytes as hex, with UTF-16LE plaintext.
+        # Read on each job so rotating a shared key requires no app restart or key copy.
+        try:
+            if not path.is_file():
+                raise FileNotFoundError()
+            data = path.read_text(encoding='ascii')
+            key = protect(bytes.fromhex(data), decrypt=True).decode('utf-16-le').strip()
+            if not key or len(key)>4096 or not all(33 <= ord(c) <= 126 for c in key):
+                raise ValueError()
+            return key
+        except FileNotFoundError:
+            raise ValueError(f'지정 경로에 {self.vendor} 키가 없습니다. API 설정에서 경로를 확인하거나 키를 입력해 주세요.') from None
+        except (OSError, ValueError):
+            raise ValueError(f'지정한 {self.vendor} 키를 읽지 못했습니다. 키를 저장한 Windows 계정과 .dpapi 파일을 확인해 주세요.') from None
+
+    def _save_default_key(self, value, args, key):
         if args.get('clear_key'):
             value.pop('key_protected', None)
         elif key:
@@ -131,7 +190,7 @@ class ProtectedSettings:
                 store_settings_file(self.path,json.dumps(value,ensure_ascii=False,indent=2))
             return self.public()
 
-    def load_key(self, value):
+    def _load_default_key(self, value):
         if not value.get('key_protected'):
             raise ValueError(f'API 설정에서 {self.vendor} API 키를 입력해 주세요.')
         try:

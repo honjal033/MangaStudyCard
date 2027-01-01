@@ -272,7 +272,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error
  assert(openai.key_path==='E:/fixture/another.dpapi'&&calls.at(-1).args.api_key===''&&!calls.at(-1).args.clear_key,'path change alone never transfers a key');
  await el('apiSettingsClose').onclick();
  chooseProvider('xai');await el('aiEngineSettings').onclick();
- assert(el('apiKey').getClientRects().length&&!el('apiDeleteKey').hidden&&el('apiPathOptions').hidden,'Grok retains its own credential controls');
+ assert(el('apiKey').getClientRects().length&&!el('apiDeleteKey').hidden&&!el('apiPathOptions').hidden&&!el('apiKeyPath').value,'Grok has independent key file controls');
  await el('apiSettingsClose').onclick();
  chooseProvider('xai');await wait(20);assert(models.textContent.includes('grok-4.7'),'Grok model options survive OpenAI deletion');el('aiWorkCancel').click();
  bookInfo.push({book:'second',title:'Second',source_language:'en',target_language:'ko',page_count:4});

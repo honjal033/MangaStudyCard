@@ -6,6 +6,20 @@ import api_translation as api
 import test_card_languages as language
 
 class ApiTests(unittest.TestCase):
+    def test_grok_custom_key_path_preserves_both_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = api.Settings(tmp)
+            path = Path(tmp) / 'shared.dpapi'
+            settings.configure(dict(api_key='fixture-default'))
+            settings.configure(dict(key_path=str(path)))
+            self.assertFalse(path.exists())
+            settings.configure(dict(key_path=str(path), api_key='fixture-custom'))
+            self.assertEqual(settings.runtime()['api_key'], 'fixture-custom')
+            saved = path.read_bytes()
+            settings.configure(dict(key_path=''))
+            self.assertEqual(settings.runtime()['api_key'], 'fixture-default')
+            self.assertEqual(saved, path.read_bytes())
+
     def test_protected_key_public_settings_update_clear(self):
         with tempfile.TemporaryDirectory() as tmp:
             settings=api.Settings(tmp);key='xai-test-not-a-real-key'

@@ -27,17 +27,16 @@ import features.corrections.storage as _correction_module
 import features.languages.service as _language_module
 from features.translation.providers import openai_api, xai
 from app.server import Handler
+from app.storage_paths import storage_paths
 from core.diagnostics import Diagnostics
 
 class Application:
     def __init__(self, source_root, diagnostics=None):
         self.ROOT = Path(source_root)
         self.APP = self.ROOT.parent
-        self.LOCAL_AI = self.APP.parent.parent
-        self.USER_DATA = self.LOCAL_AI / 'Data' / 'MangaStudyCard'
+        self.USER_DATA, self.CONFIG = storage_paths(self.APP)
         self.DATA = self.USER_DATA / 'library'
         self.EXPORT = self.APP / 'study_card'
-        self.CONFIG = self.LOCAL_AI / 'Configs' / 'MangaStudyCard'
         self.EXT = {'.jpg', '.jpeg', '.png', '.webp'}
         self.TOKEN = secrets.token_urlsafe(24)
         self.DIAGNOSTICS = diagnostics if diagnostics is not None else Diagnostics(self.USER_DATA, self.APP)
