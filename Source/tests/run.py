@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 GROUPS = {
- 'architecture': ['test_architecture.py', 'test_bootstrap.py'],
+ 'architecture': ['test_architecture.py', 'test_bootstrap.py', 'test_updates.py'],
  'viewer': ['test_viewer_memory.py'],
  'storage': ['test_sidecar_storage.py', 'test_lazy_loading.py'],
  'subtitles': ['test_box_translation_settings.py'],

@@ -302,6 +302,11 @@ public sealed class ReaderWindow : Form
             }
             string path = null;
             if (HandleSourceMessage(view.CoreWebView2, this, action, e)) return;
+            string update = null;
+            if (action.StartsWith("close-update:")) {
+                update = action.Substring("close-update:".Length);
+                action = "close";
+            }
             switch (action) {
                 case "progress-batch": await OpenProgress("batch", this); return;
                 case "progress-translation": await OpenProgress("translation", this); return;
@@ -320,6 +325,7 @@ public sealed class ReaderWindow : Form
                     try {
                         foreach (var editor in correctionForms.Values.ToArray())
                             if (!await editor.RequestCloseAsync()) return;
+                        if (update != null) UpdateLauncher.Start(update);
                         closing = true;
                         Close();
                     } finally { requestingClose = false; }

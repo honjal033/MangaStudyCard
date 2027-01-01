@@ -4,6 +4,7 @@ import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+from core.worker_runtime import WorkerRuntime
 import platform
 import re
 import secrets
@@ -52,11 +53,15 @@ class Diagnostics:
         self.logger.error('Unhandled exception', exc_info=(kind, value, tb))
 
     def environment(self):
+        runtime = WorkerRuntime(self.app)
         return dict(created=time.strftime('%Y-%m-%d %H:%M:%S %z'), os=platform.platform(),
                     machine=platform.machine(), python=sys.version, cpu_count=os.cpu_count(),
                     app_path=clean(self.app), executable=clean(sys.executable),
                     components={name: (self.app / name).exists() for name in
-                                ('Runtime/python.exe', 'OCR/Runtime/python.exe', 'MangaStudyCard.exe', 'WebView2Loader.dll')})
+                                ('Runtime/python.exe', runtime.python.relative_to(self.app).as_posix(),
+                                 (runtime.packages / 'PIL').relative_to(self.app).as_posix(),
+                                 (runtime.packages / 'fugashi').relative_to(self.app).as_posix(),
+                                 'MangaStudyCard.exe', 'WebView2Loader.dll')})
 
     def report(self):
         for handler in self.logger.handlers:

@@ -28,6 +28,7 @@ import features.languages.service as _language_module
 from features.translation.providers import openai_api, xai
 from app.server import Handler
 from app.storage_paths import storage_paths
+from app.updates import Updates
 from features.ai_tasks.model_install import Installer
 from core.diagnostics import Diagnostics
 
@@ -38,6 +39,7 @@ class Application:
         self.USER_DATA, self.CONFIG = storage_paths(self.APP)
         self.DATA = self.USER_DATA / 'library'
         self.MODELS = Installer(self.APP)
+        self.UPDATES = Updates(self.APP, self.CONFIG)
         self.EXPORT = self.APP / 'study_card'
         self.EXT = {'.jpg', '.jpeg', '.png', '.webp'}
         self.TOKEN = secrets.token_urlsafe(24)

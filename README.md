@@ -2,11 +2,15 @@
 
 Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입니다. `MangaStudyCard.exe`를 실행한 뒤 만화 목록의 `폴더 설정`에서 만화가 있는 폴더를 선택하세요.
 
-## 베타 0.1 포터블
+## 베타 0.1.1 포터블
 
-릴리스에서 Windows x64 포터블 ZIP을 받고 쓰기 가능한 경로에 압축을 푼다. WebView2 Runtime이 필요하다. Python과 음역 사전이 포함되며 시작할 때 모델을 내려받지 않는다.
+[최신 베타 다운로드](https://github.com/honjal033/MangaStudyCard/releases) · [오류 신고와 기능 제안](https://github.com/honjal033/MangaStudyCard/issues)
 
-**설정 → AI 번역 → 모델 설치**에서 일본어 Manga OCR, 영어 PaddleOCR, DNA 3.0 9B Q4_K_M을 선택해 설치할 수 있다. 설치에는 인터넷 연결이 필요하다. OCR 공용 파일은 한 번만 받는다. 로컬 번역은 DNA와 CPU용 llama.cpp를 추천하며, 다른 GGUF와 실행기를 지정할 수 있다. CLI는 별도로 설치하고 로그인한다. Codex 외에는 실제 번역 미검증 상태다.
+**설정 → 업데이트 확인 및 적용**에서 최신 포터블을 확인할 수 있다. 자동 업데이트를 켜면 시작 시 확인하고 새 버전을 내려받아 정상 종료할 때 적용한다. 수동 적용은 저장 후 앱을 다시 시작한다. 개발용 소스는 교체하지 않는다.
+
+릴리스에서 Windows x64 포터블 ZIP을 받고 쓰기 가능한 경로에 압축을 푼다. WebView2 Runtime이 필요하다. Python이 포함되며 시작할 때 모델을 내려받지 않는다.
+
+**설정 → AI 번역 → 모델 설치**에서 일본어 음역 사전(UniDic Lite), 일본어 Manga OCR, 영어 PaddleOCR, DNA 3.0 9B Q4_K_M을 선택해 설치할 수 있다. 설치에는 인터넷 연결이 필요하다. OCR 전용 라이브러리와 공용 검출기는 첫 OCR 설치 때 한 번만 받는다. CLI 및 API 번역에는 설치할 필요가 없다. 로컬 번역은 DNA와 CPU용 llama.cpp를 추천하며, 다른 GGUF와 실행기를 지정할 수 있다. CLI는 별도로 설치하고 로그인한다. Codex 외에는 실제 번역 미검증 상태다.
 
 ## 실행과 코드 위치
 
@@ -25,7 +29,9 @@ Windows에서 만화 이미지와 학습 카드를 함께 보는 프로그램입
 | 공통 교정 | 앱의 `corrections/ja-ko/common.md` 등 언어쌍별 폴더 |
 | 목록·설정·카드 작업 DB | `앱 폴더/Data/library/reader.sqlite` |
 | 로컬/API 번역 설정 | `앱 폴더/Configs/` |
-| OCR 실행 환경·가중치 | 앱의 `OCR/` |
+| 공용 Python · 기본 라이브러리 · 음역 사전 | `Runtime/python.exe` · `Runtime/Lib/site-packages/` |
+| OCR 전용 라이브러리 · 가중치 | `Runtime/OCR/` · `OCR/Models/` |
+| 로컬 번역 모델 · 실행기 | `Models/` · `Engines/` |
 | LoRA·학습자료 | 앱의 `Adapters/ja-ko/` |
 
 `.mscd`는 카드 내용과 자막 표시 설정을 담은 UTF-8 JSON입니다. 작품을 열면 폴더나 압축 안의 자막을 이름에 관계없이 먼저 찾고, 내부에 없으면 바깥에서 작품 이름과 같은 자막을 찾습니다. 압축에 내장된 자막을 편집하면 압축 옆에 편집본을 저장하고 다음에도 그 파일을 엽니다. TXT는 목록의 내보내기를 선택했을 때 생성합니다.

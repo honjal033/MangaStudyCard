@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+from core.worker_runtime import WorkerRuntime
 import shutil
 import tempfile
 import threading
@@ -9,36 +10,100 @@ import urllib.request
 import zipfile
 
 FILES = json.loads(Path(__file__).with_name('model_files.json').read_text('utf-8'))
-GROUPS = {'ja': ('runtime', 'shared', 'ja'), 'en': ('runtime', 'shared', 'en'),
-          'dna': ('engine', 'dna')}
+OCR_PACKAGES = {'libraries': 'Libraries', 'runtime': 'Optional'}
+GROUPS = {'ja': ('libraries', 'runtime', 'shared', 'ja'), 'en': ('libraries', 'runtime', 'shared', 'en'),
+          'dna': ('engine', 'dna'), 'unidic': ('unidic',)}
 DNA = next(item['path'] for item in FILES if item['group'] == 'dna')
 SERVER = 'Engines/llama-b12478-cpu/llama-server.exe'
 
 
+def dictionary_dir(root):
+    return WorkerRuntime(root).packages / 'unidic_lite'
+
+
+def dictionary_ready(root):
+    folder = dictionary_dir(root)
+    return all((folder / name).is_file() for name in (
+        '__init__.py', 'unidic.py', 'dicdir/matrix.bin', 'dicdir/sys.dic', 'dicdir/mecabrc'))
+
+
+def reading_available(app):
+    # Source fixtures and development environments use their own Python packages.
+    root = getattr(app, 'APP', None)
+    return not root or not WorkerRuntime(root).portable or dictionary_ready(root)
+
+
+def extract_package(archive, temp, prefix):
+    import tarfile
+    # Only unpack the verified Python package, never run the archive's setup.py.
+    with tarfile.open(archive, 'r:gz') as source:
+        for member in source:
+            if not member.isfile() or not member.name.startswith(prefix):
+                continue
+            path = (temp / member.name[len(prefix):]).resolve()
+            if not path.is_relative_to(temp.resolve()):
+                raise ValueError('잘못된 사전 파일 경로입니다.')
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with source.extractfile(member) as inp, path.open('xb') as out:
+                shutil.copyfileobj(inp, out)
+
+
+def install_dictionary(archive, temp, dest):
+    extract_package(archive, temp, 'unidic-lite-1.0.8/unidic_lite/')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    temp.rename(dest)
+
+
+def extract_library(archive, folder, name):
+    if name == 'yattag-1.16.1.tar.gz':
+        extract_package(archive, folder/'yattag', 'yattag-1.16.1/yattag/')
+        extract_package(archive, folder/'yattag/license', 'yattag-1.16.1/license/')
+    else:
+        with zipfile.ZipFile(archive) as package:
+            package.extractall(folder)
+
+
 def target(root, item):
     group = item['group']
+    if group == 'unidic':
+        return dictionary_dir(root)
     if group == 'engine':
         return root / SERVER
     if group == 'dna':
         return root / 'Models' / item['path']
-    if group == 'runtime':
-        return root / 'OCR/Runtime/Optional/.complete'
+    if group in OCR_PACKAGES:
+        return WorkerRuntime(root).ocr / OCR_PACKAGES[group] / '.complete'
     return root / 'OCR/Models' / item['path']
 
 
 def needed(root, model):
-    dev = (root / 'OCR/Runtime/Lib/site-packages/torch/__init__.py').is_file()
+    runtime = WorkerRuntime(root)
+    packages = runtime.packages
+    # Earlier portable builds bundled the libraries. Never disturb a developer's GPU runtime.
+    included = {}
+    if model in ('ja', 'en'):
+        for group, module in [('libraries', 'mokuro'), ('runtime', 'torch')]:
+            included[group] = ((packages/module/'__init__.py').is_file() or
+                               (runtime.ocr/OCR_PACKAGES[group]/'.complete').is_file())
     for item in FILES:
         group = item['group']
-        if group not in GROUPS[model] or (group == 'runtime' and dev):
+        if group not in GROUPS[model]:
+            continue
+        if group in OCR_PACKAGES:
+            if not included[group]:
+                yield item
+            continue
+        if group == 'unidic':
+            if not dictionary_ready(root):
+                yield item
             continue
         path = target(root, item)
-        if not path.is_file() or (group not in ('runtime','engine') and path.stat().st_size != item['size']):
+        if not path.is_file() or (group != 'engine' and path.stat().st_size != item['size']):
             yield item
 
 
 def check_ocr(root, model):
-    if model not in ('ja', 'en') or not (root / 'OCR/Runtime/Scripts/python312._pth').exists():
+    if model not in ('ja', 'en') or not WorkerRuntime(root).portable:
         return
     if any(needed(root, model)):
         raise ValueError('설정 → AI 번역 → 모델 설치에서 ' + ('일본어' if model=='ja' else '영어') + ' OCR을 먼저 설치해 주세요.')
@@ -67,7 +132,7 @@ class Installer:
                 raise ValueError('다른 모델 설치가 진행 중입니다.')
             items = list(needed(self.root, model))
             size = sum(i['size'] for i in items)
-            if shutil.disk_usage(self.root).free < size + (1500000000 if any(i['group']=='runtime' for i in items) else 120000000):
+            if shutil.disk_usage(self.root).free < size + (1500000000 if any(i['group'] in OCR_PACKAGES for i in items) else 300000000 if model=='unidic' else 120000000):
                 raise ValueError('모델 설치에 필요한 디스크 여유 공간을 확인해 주세요.')
             self.state = dict(running=True, message='설치 준비 중', model=model, downloaded=0, total=size)
             threading.Thread(target=self.run, args=(items, model), daemon=True).start()
@@ -96,23 +161,26 @@ class Installer:
             work.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=work) as tmp:
                 temp = Path(tmp)
-                wheels = [i for i in items if i['group']=='runtime']
+                last_package = {i['group']: i for i in items if i['group'] in OCR_PACKAGES}
                 for item in items:
                     name = Path(item['path']).name
                     with self.lock:
                         self.state['message'] = name + ' 설치 중'
                     dest = target(self.root, item)
                     group = item['group']
-                    if group not in ('runtime', 'engine') and dest.exists():
+                    if group not in OCR_PACKAGES and group != 'engine' and dest.exists():
                         raise ValueError('기존 파일의 크기가 다릅니다. 파일을 확인해 주세요.')
                     part = self.download(item, temp)
                     dest.parent.parent.mkdir(parents=True, exist_ok=True)
-                    if group == 'runtime':
-                        with zipfile.ZipFile(part) as archive:
-                            archive.extractall(temp/'Optional')
-                        if item == wheels[-1]:
-                            (temp/'Optional/.complete').touch()
-                            (temp/'Optional').rename(dest.parent)
+                    if group == 'unidic':
+                        install_dictionary(part, temp/'dictionary', dest)
+                    elif group in OCR_PACKAGES:
+                        # Publish each dependency group only after every file has passed verification.
+                        folder = temp / OCR_PACKAGES[group]
+                        extract_library(part, folder, name)
+                        if item == last_package[group]:
+                            (folder/'.complete').touch()
+                            folder.rename(dest.parent)
                     elif group == 'engine':
                         with zipfile.ZipFile(part) as archive:
                             archive.extractall(temp/'engine')

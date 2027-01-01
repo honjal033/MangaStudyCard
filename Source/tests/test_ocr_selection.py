@@ -353,4 +353,35 @@ class SelectedOcrTests(unittest.TestCase):
         self.jobs.commit('book',request,dict(page=0,width=100,height=200,cards=[dict(text='new',bbox=[0,0,50,80])]))
         saved=self.get(0);self.assertIn(cards[1],saved);self.assertNotIn(cards[0],saved)
 
+class OptionalLibrariesTests(unittest.TestCase):
+    def test_language_packs_share_libraries_and_skip_them_for_translation(self):
+        from features.ai_tasks.model_install import needed
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def groups(model):
+                return {i['group'] for i in needed(root, model)}
+            self.assertEqual(groups('en'), {'en', 'shared', 'runtime', 'libraries'})
+            self.assertEqual(groups('dna'), {'dna', 'engine'})
+            self.assertEqual(groups('unidic'), {'unidic'})
+            for folder in ('Libraries', 'Optional'):
+                mark = root / 'Runtime/OCR' / folder / '.complete'
+                mark.parent.mkdir(parents=True)
+                mark.touch()
+            self.assertEqual(groups('ja'), {'ja', 'shared'})
+            self.assertEqual(groups('en'), {'en', 'shared'})
+
+    def test_library_group_not_published_on_failed_download(self):
+        from features.ai_tasks.model_install import Installer
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            installer = Installer(root)
+            items = [dict(group='libraries', path='one.whl'), dict(group='libraries', path='two.whl')]
+            with patch.object(installer, 'download', side_effect=['first', ValueError('invalid')]), \
+                    patch('features.ai_tasks.model_install.extract_library') as extract:
+                installer.run(items, 'en')
+                extract.assert_called_once()
+            self.assertFalse((root/'Runtime/OCR/Libraries').exists())
+            self.assertIn('invalid', installer.status()['message'])
+
+
 if __name__=='__main__':unittest.main()

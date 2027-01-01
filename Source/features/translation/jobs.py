@@ -9,7 +9,9 @@ import subprocess
 import threading
 from collections import Counter
 from pathlib import Path
+from core.worker_runtime import WorkerRuntime
 from features.ai_tasks.scope import page_range
+from features.ai_tasks.model_install import reading_available
 from features.ai_tasks import resume, usage
 from features.translation import direct_card
 from features.translation.reading import latin_dialogue
@@ -238,6 +240,10 @@ class TranslationJobs:
             if requested is not None and (not isinstance(requested,list) or not requested or any(key not in ('reading','translation') for key in requested)):
                 raise ValueError('음역 또는 번역을 선택해 주세요.')
             requested=[key for key in available if requested is None or key in requested]
+            if 'reading' in requested and not reading_available(r):
+                if 'translation' not in requested:
+                    raise ValueError('설정 → 모델 설치에서 일본어 음역 사전을 먼저 설치해 주세요.')
+                requested.remove('reading')
             if not requested:raise UnsupportedReadingLanguage('음역 생성은 ja-ko에서만 지원합니다.')
             translating='translation' in requested
             if not translating:
@@ -373,7 +379,7 @@ class TranslationJobs:
         try:
             with (r.DATA / "translation.log").open("w", encoding="utf-8") as log:
                 proc = subprocess.Popen(
-                    [str(r.APP / "OCR/Runtime/Scripts/python.exe"), "-u", str(r.ROOT / 'features/translation/providers' / f'{provider}.py')],
+                    WorkerRuntime(r.APP).command(r.ROOT / 'features/translation/providers' / f'{provider}.py'),
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, text=True, encoding="utf-8",
                     env=dict(os.environ, PYTHONIOENCODING="utf-8"),
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

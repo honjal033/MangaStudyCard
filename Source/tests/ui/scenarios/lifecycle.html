@@ -2,6 +2,24 @@
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),assert=(v,m)=>{if(!v)throw Error(m);};
 (async()=>{
  await wait(100);const app=ReaderApp;
+ const network=window.fetch;
+ const update={phase:'available',latest:'v0.2.0',current:'v0.1.0',message:'새 버전',automatic:false};
+ window.fetch=async(url,options)=>{
+  if(url!=='/updates')return network(url,options);
+  const {action,enabled}=JSON.parse(options.body);
+  if(action==='setting')update.automatic=enabled;
+  if(action==='download')Object.assign(update,{phase:'ready',ready:'b'.repeat(64)});
+  return Response.json(update);
+ };
+ el('toolsButton').click();el('openUpdates').click();await wait(25);
+ const updateBox=document.querySelector('dialog[aria-label="업데이트"]');
+ assert(updateBox.open&&updateBox.querySelector('output').textContent.includes('v0.2.0'),'show latest release');
+ updateBox.querySelector('input').click();await wait(20);
+ assert(update.automatic,'automatic updates can be enabled');
+ updateBox.querySelector('input').click();await wait(20);
+ updateBox.querySelector('[data-apply]').click();await wait(40);
+ assert(hostMessages.includes('close-update:'+'b'.repeat(64)+':restart'),'verified manual update requests a restart');
+ updateBox.close();window.fetch=network;
  delete window.pending;delete window.host;
  const nativeClose=()=>Function('return '+window.nativeCloseScript)();
  assert(!('pending' in window)&&!('host' in window),'legacy globals absent');

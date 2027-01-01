@@ -14,7 +14,10 @@ class ProperNounFilter:
         if self.enabled:
             try: from fugashi import Tagger
             except ImportError:
-                sys.path.append(str(APP/'OCR/Runtime/Lib/site-packages'))
+                if not __package__:
+                    sys.path.insert(0, str(APP / "Source"))
+                from core.worker_runtime import WorkerRuntime
+                sys.path.append(str(WorkerRuntime(APP).packages))
                 from fugashi import Tagger
             self.tagger=Tagger()
     def matches(self,row):

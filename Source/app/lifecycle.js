@@ -2,7 +2,7 @@
 ReaderApp.define("lifecycle", app => {
 let closing=null;
 let dialog;
-function requestClose(retry=false){
+function requestClose(retry=false,update=false){
  if(closing)return closing;
  if(dialog.open){app.imports.host.postMessage('close-failed');return;}
  closing=Promise.resolve().then(async()=>{
@@ -12,7 +12,8 @@ function requestClose(retry=false){
   if(cardError)throw cardError;
   await app.cardDocument.checkFailedSaves(retry);
   await app.subtitleState.checkFailedSaves(retry);
-  app.imports.host.postMessage('close');
+  const action=await app.updates.closeAction(update);
+  if(action)app.imports.host.postMessage(action);
  }).catch(error=>{
   app.session.el('closeSaveReason').textContent=error.message;
   const draft=[...app.cardDocument.failedDrafts(),...app.subtitleState.failedDrafts()].join('\n\n');

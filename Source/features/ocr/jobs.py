@@ -7,8 +7,9 @@ import subprocess
 import threading
 import unicodedata
 from pathlib import Path
+from core.worker_runtime import WorkerRuntime
 from features.ai_tasks.scope import page_range
-from features.ai_tasks.model_install import check_ocr
+from features.ai_tasks.model_install import check_ocr, reading_available
 from features.ai_tasks import resume, usage
 
 
@@ -65,7 +66,7 @@ class OcrJobs:
                 if model=='ai' and args.get('vision_translate') is True:
                     pair = language['source_language'], language['target_language']
                     vision_translation = dict(
-                        target=pair[1], reading=args.get('vision_reading') is True,
+                        target=pair[1], reading=args.get('vision_reading') is True and reading_available(r),
                         overwrite=args.get('overwrite') is True,
                         series=r.book_name(conn,args['book'],row[0]).get('series',''),
                     )
@@ -180,8 +181,7 @@ class OcrJobs:
         log_path = r.DATA / "ocr.log"
         try:
             with log_path.open("w", encoding="utf-8") as log:
-                proc = subprocess.Popen([str(runtime / "Runtime/Scripts/python.exe"), "-u",
-                                         str(r.ROOT / "features/ocr/worker.py")],
+                proc = subprocess.Popen(WorkerRuntime(r.APP).command(r.ROOT / 'features/ocr/worker.py'),
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
                                         text=True, encoding="utf-8", env=env,
                                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))

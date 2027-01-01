@@ -31,7 +31,7 @@ const dialog=document.createElement('dialog');dialog.id='aiWorkDialog';dialog.cl
 </div>
 <p id="aiOcrLanguageHint" class="api-note" hidden>실행하면 선택한 작품의 언어를 영어 → 한국어로 설정합니다.</p>
 </fieldset>
-<fieldset id="aiTranslationOptions"><legend>생성 항목</legend><div id="aiGeneratedFields" class="ai-inline"><label id="aiReadingOption"><input type="checkbox" id="aiMakeReading" checked>음역 생성 · ja-ko</label><label><input type="checkbox" id="aiMakeTranslation" checked>번역 생성</label></div><p class="api-note" id="aiReadingOnlyNotice" hidden>음역은 로컬 발음 변환기로 생성하며 번역 모델이나 API 키를 사용하지 않습니다.</p><div id="aiTranslationEngineOptions"><p id="aiVisionNotice" class="api-note" hidden></p><div class="ai-inline ai-engine-types" role="group" aria-label="번역 방식">
+<fieldset id="aiTranslationOptions"><legend>생성 항목</legend><div id="aiGeneratedFields" class="ai-inline"><label id="aiReadingOption"><input type="checkbox" id="aiMakeReading" checked>음역 생성 · ja-ko</label><button type="button" id="readingInstall" hidden>음역 사전 설치</button><label><input type="checkbox" id="aiMakeTranslation" checked>번역 생성</label></div><p class="api-note" id="aiReadingOnlyNotice" hidden>음역은 로컬 발음 변환기로 생성하며 번역 모델이나 API 키를 사용하지 않습니다.</p><div id="aiTranslationEngineOptions"><p id="aiVisionNotice" class="api-note" hidden></p><div class="ai-inline ai-engine-types" role="group" aria-label="번역 방식">
  <label><input type="radio" name="engine" value="local" aria-controls="aiLocalEngines" checked>로컬</label>
  <label><input type="radio" name="engine" value="xai" aria-controls="aiApiEngines">API</label>
  <label><input type="radio" name="engine" value="cli" aria-controls="aiCliEngines">CLI</label>
@@ -294,7 +294,9 @@ function sync(){
  if(snapshot)app.session.el('aiWorkTarget').textContent=snapshot.label+(pair?' · '+pair:'');
  app.session.el('aiOcrLanguageHint').hidden=!englishOcr||snapshot?.pair==='en-ko';
  const reading=app.session.el('aiMakeReading');
- const readingAllowed=translation&&snapshot?.readingSupported&&!englishOcr;
+ const canRead=translation&&snapshot?.readingSupported&&!englishOcr;
+ field('readingInstall').hidden=!canRead||!snapshot?.dictionaryMissing;
+ const readingAllowed=canRead&&!snapshot?.dictionaryMissing;
  if(!readingAllowed)reading.checked=false;
  else if(reading.disabled)reading.checked=true;
  reading.disabled=!readingAllowed;
@@ -469,6 +471,13 @@ function visionChoices(provider,configuredModel,preserveSelection){
 function setup(label,readingSupported,ocr,translation,engine,mode,ocrModel){
  visibleEngine = '';activeVision=false;previousEngine=null;
  snapshot.readingSupported=readingSupported;
+ const current=snapshot;
+ if(readingSupported)app.transport.api('model-install',{}).then(state=>{
+  if(snapshot!==current||!dialog.open||!state.sizes?.unidic)return;
+  current.dictionaryMissing=true;
+  if(field('aiMakeReading').checked)field('aiMakeTranslation').checked=true;
+  sync();
+ }).catch(error=>{if(snapshot===current)field('aiWorkError').textContent=error.message;});
  const form=app.session.el('aiWorkForm'),grokPath=app.session.el('aiGrokExecutable'),previousPath=grokPath.value;
  const previousProvider=apiProvider(),reread=app.session.el('aiApiReread').checked;
  form.reset();grokPath.value=previousPath;app.session.el('aiApiProvider').value=previousProvider;
@@ -783,5 +792,11 @@ field('pageAiRead').onclick=async()=>{
   bounds:{},ocrOptions:{ocr_model:'ai'},method,engine,modelOptions,quick:true});
 };
 window.ApiTranslationSettings={open:openSettings};
-return {openBooks,openSettings,apiProviders,listedModel,loadPreferences};
+function dictionaryInstalled(){
+ if(snapshot?.dictionaryMissing&&dialog.open){
+  snapshot.dictionaryMissing=false;
+  sync();
+ }
+}
+return {openBooks,openSettings,apiProviders,listedModel,loadPreferences,dictionaryInstalled};
 });

@@ -1,11 +1,14 @@
 """HTTP actions for translation. Token/host checks belong to app.server."""
 import json
 from . import direct_card
+from features.ai_tasks.model_install import reading_available
 
 def handle_api_translation_settings(app, self, args):
     action=self.path.removeprefix('/api-translation-')
     if action=='defaults':
         result=direct_card.defaults(app,save=args if 'provider' in args else None)
+        if not reading_available(app):
+            result['reading_available']=False
         return self.send(json.dumps(result).encode(),'application/json')
     settings=app.api_translation_settings(args.get('provider','xai'))
     if action=='settings':result=settings.public()

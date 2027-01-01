@@ -2,7 +2,7 @@
 ReaderApp.define('cardApi', app => {
  'use strict';
  const el=id=>app.session.el(id),api=(path,data)=>app.transport.api(path,data);
- let scheduled=false,defaultsRequest=null,latest=null,settingsVersion=0,savedReading=true;
+ let scheduled=false,defaultsRequest=null,latest=null,settingsVersion=0,savedReading=true,dictionaryReady=true;
  const providers=()=>app.aiWorkflow.apiProviders;
  const cli=value=>['codex','grok','antigravity','gemini','claude'].includes(value?.provider);
  const ready=value=>cli(value)||value?.key_saved;
@@ -41,7 +41,7 @@ ReaderApp.define('cardApi', app => {
  }
  function supportsReading(){
   const book=app.session.book;
-  return (book?.source_language||'ja')==='ja'&&(book?.target_language||'ko')==='ko';
+  return dictionaryReady&&(book?.source_language||'ja')==='ja'&&(book?.target_language||'ko')==='ko';
  }
  function setupBusy(active){
   for(const id of ['cardApiProvider','cardApiSave','cardApiCredentials','cardApiDefaultModel'])el(id).disabled=active;
@@ -77,6 +77,8 @@ ReaderApp.define('cardApi', app => {
     return;
    }
    el('cardApiProvider').value=value.provider;
+   dictionaryReady=value.reading_available!==false;
+   el('cardApiReading').title=dictionaryReady?'':'설정 → 모델 설치에서 일본어 음역 사전을 설치해 주세요.';
    savedReading=value.make_reading!==false;
    el('cardApiReading').checked=supportsReading()&&savedReading;
    await setupProvider();

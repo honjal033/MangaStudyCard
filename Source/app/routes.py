@@ -1,5 +1,6 @@
 """Exact HTTP route ownership. Add feature actions here, not in the server."""
 from core.diagnostic_routes import handle_diagnostics
+from app.updates import handle_updates
 from core.settings_routes import handle_ui_settings
 from core.recovery import handle_recovery
 from features.ai_tasks.routes import handle_batch_start
@@ -19,6 +20,7 @@ from features.viewer.routes import handle_bookmarks, handle_reading_touch, handl
 
 ROUTES = {
     '/diagnostics': handle_diagnostics,
+    '/updates': handle_updates,
     '/subtitle-recovery': handle_recovery,
     '/ai-usage': handle_usage,
     '/model-install': handle_models,

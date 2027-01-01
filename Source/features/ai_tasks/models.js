@@ -1,11 +1,12 @@
 /** Downloads are explicit. Installing never replaces an active model preference. */
 ReaderApp.define('models',app=>{
  const el=id=>app.session.el(id);
- const labels={dna:'DNA 3.0 9B · Q4_K_M (추천)',ja:'ja · Manga OCR',en:'en · PaddleOCR'};
+ const labels={unidic:'ja-ko · 일본어 음역 사전 (UniDic Lite)',dna:'DNA 3.0 9B · Q4_K_M (추천)',ja:'ja · Manga OCR',en:'en · PaddleOCR'};
  const hints={
+  unidic:'일본어 한자와 문장의 발음을 한글로 표시합니다. PyPI에서 약 47 MB를 받으며 설치 시 약 350 MB의 여유 공간이 필요합니다. 번역과 OCR만 사용할 때는 필요하지 않습니다.',
   dna:'로컬 번역 · GGUF 약 5.78 GB, llama.cpp CPU 실행기 포함. 디스크 여유 7 GB, 시스템 RAM 16 GB 권장. GPU는 선택 사항이며 GPU용 실행기를 별도로 지정할 수 있습니다.',
-  ja:'일본어 세로쓰기·말풍선 판독 · 모델 약 444 MB. 최초 설치 시 공용 검출기와 CPU 실행 환경 포함. 여유 공간 3 GB, RAM 8 GB 이상 권장.',
-  en:'영어 말풍선 판독 · 모델 약 23 MB. 최초 설치 시 공용 검출기와 CPU 실행 환경 포함. 여유 공간 3 GB, RAM 8 GB 이상 권장.'
+  ja:'일본어 세로쓰기·말풍선 판독 · 모델 약 444 MB. 첫 설치 시 OCR 라이브러리, 공용 검출기와 CPU 실행 환경을 함께 받습니다. 여유 공간 3 GB, RAM 8 GB 이상 권장.',
+  en:'영어 말풍선 판독 · 모델 약 23 MB. 첫 설치 시 OCR 라이브러리, 공용 검출기와 CPU 실행 환경을 함께 받습니다. 여유 공간 3 GB, RAM 8 GB 이상 권장.'
  };
  const size=n=>n>=1e9?(n/1e9).toFixed(2)+' GB':Math.ceil(n/1e6)+' MB';
  function open(initial,origin){
@@ -18,8 +19,9 @@ ReaderApp.define('models',app=>{
    const opt=new Option(label,k);opt.title=hints[k];select.add(opt);
   }
   select.value=initial;
-  if(origin==='ocr')select.querySelector('[value=dna]').remove();
-  if(origin==='engine')for(const opt of [...select.options])if(opt.value!=='dna')opt.remove();
+  if(origin!=='settings')for(const opt of [...select.options]){
+   if(origin==='ocr'?!['ja','en'].includes(opt.value):opt.value!==initial)opt.remove();
+  }
   let state,timer,busy=false;
   function render(){
    const id=select.value;
@@ -42,7 +44,8 @@ ReaderApp.define('models',app=>{
    try{
     state=await app.transport.api('model-install',install?{action:'install',model:select.value}:{});
     if(!d.open)return;
-    if(state.running){select.value=state.model;timer=setTimeout(()=>refresh(),600);}
+    if(state.sizes.unidic===0)app.aiWorkflow.dictionaryInstalled();
+    if(state.running){if([...select.options].some(o=>o.value===state.model))select.value=state.model;timer=setTimeout(()=>refresh(),600);}
     busy=false;render();
    }catch(error){busy=false;render();select.disabled=false;status.textContent=error.message;}
   }
@@ -69,6 +72,7 @@ ReaderApp.define('models',app=>{
  }
  return {mount(){
   el('toolsModels').onclick=()=>{el('toolsDialog').close();open('dna','settings');};
+  el('readingInstall').onclick=()=>open('unidic','reading');
   el('engineInstall').title=hints.dna;
   el('engineInstall').onclick=()=>open('dna','engine');
   el('ocrInstall').onclick=()=>open(el('aiOcrModel').value==='en'?'en':'ja','ocr');

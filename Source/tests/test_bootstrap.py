@@ -8,6 +8,28 @@ import unittest
 
 
 class BootstrapTests(unittest.TestCase):
+    def test_shared_worker_python_reads_app_paths_with_spaces(self):
+        from core.worker_runtime import WorkerRuntime
+        from pathlib import Path
+        runtime = WorkerRuntime(SOURCE.parent)
+        self.assertEqual(runtime.python, SOURCE.parent / 'Runtime/python.exe')
+        with tempfile.TemporaryDirectory(prefix='작업 경로 ') as tmp:
+            script = Path(tmp) / 'worker probe.py'
+            script.write_text("""import json, sys
+from features.translation.providers import local, codex_cli, grok_cli, agent_cli
+from features.ocr import ai
+from PIL import Image
+print(json.dumps([sys.executable,sys.argv[0],sys.stdin.readline().strip(),'torch' in sys.modules]))
+""", encoding='utf-8')
+            run = subprocess.run(runtime.command(script), cwd=tmp, input='작동 확인', capture_output=True,
+                                 text=True, encoding='utf-8', timeout=30)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            executable, path, line, torch = json.loads(run.stdout)
+            self.assertEqual(Path(executable), runtime.python)
+            self.assertEqual(Path(path), script)
+            self.assertEqual(line, '작동 확인')
+            self.assertFalse(torch)
+
     def test_model_and_per_model_executable_follow_moved_app(self):
         from pathlib import Path
         from types import SimpleNamespace
